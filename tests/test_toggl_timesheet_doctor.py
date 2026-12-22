@@ -1162,5 +1162,81 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("Health score: 44/100", out)
 
 
+class RoundToTests(unittest.TestCase):
+    def test_round_to_15_flags_only_unrounded_billable(self):
+        csv_text = make_csv([
+            {
+                "Start time": "09:00:00",
+                "End time": "09:07:00",
+                "Duration": "00:07:00",
+                "Billable": "Yes",
+                "Rate (USD)": "100.00",
+                "Amount (USD)": "11.67",
+            },
+            {
+                "Start time": "10:00:00",
+                "End time": "10:30:00",
+                "Duration": "00:30:00",
+                "Billable": "Yes",
+                "Rate (USD)": "100.00",
+                "Amount (USD)": "50.00",
+            },
+            {
+                "Start time": "11:00:00",
+                "End time": "11:07:00",
+                "Duration": "00:07:00",
+                "Billable": "No",
+                "Rate (USD)": "",
+                "Amount (USD)": "",
+            },
+        ])
+        code, out, err = run_cli(
+            csv_text, "--round-to", "15", "--as-of", "2026-12-21",
+            "--format", "json")
+        self.assertEqual(code, 0, err)
+        data = json.loads(out)
+        hits = [
+            f for f in data["findings"]
+            if f["code"] == "unrounded-billable-duration"
+        ]
+        self.assertEqual(len(hits), 1)
+        self.assertIn("15 minutes", hits[0]["message"])
+        self.assertIn("25.00", hits[0]["message"])
+
+        code_off, out_off, _ = run_cli(
+            csv_text, "--as-of", "2026-12-21", "--format", "json")
+        self.assertEqual(code_off, 0)
+        off_hits = [
+            f for f in json.loads(out_off)["findings"]
+            if f["code"] == "unrounded-billable-duration"
+        ]
+        self.assertEqual(off_hits, [])
+
+    def test_round_to_6_and_invalid_values(self):
+        csv_text = make_csv([{
+            "Start time": "09:00:00",
+            "End time": "09:07:00",
+            "Duration": "00:07:00",
+            "Billable": "Yes",
+            "Rate (USD)": "100.00",
+            "Amount (USD)": "11.67",
+        }])
+        code, out, _ = run_cli(
+            csv_text, "--round-to", "6", "--as-of", "2026-12-21",
+            "--format", "json")
+        self.assertEqual(code, 0)
+        hits = [
+            f for f in json.loads(out)["findings"]
+            if f["code"] == "unrounded-billable-duration"
+        ]
+        self.assertEqual(len(hits), 1)
+        self.assertIn("12 minutes", hits[0]["message"])
+        self.assertIn("20.00", hits[0]["message"])
+
+        code_bad, _out, err = run_cli(csv_text, "--round-to", "0")
+        self.assertEqual(code_bad, 2)
+        self.assertIn("--round-to must be over 0", err)
+
+
 if __name__ == "__main__":
     unittest.main()

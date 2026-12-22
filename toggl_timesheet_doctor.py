@@ -170,6 +170,7 @@ def default_opts():
             DEFAULT_DURATION_TOLERANCE_MINUTES,
         "break_minutes": DEFAULT_BREAK_MINUTES,
         "allow_weekends": False,
+        "round_to": None,
         "max_examples": DEFAULT_MAX_EXAMPLES,
         "verbose": False,
     }
@@ -890,6 +891,31 @@ def audit(entries, as_of, opts):
             add("warning", "nonbillable-amount",
                 "non-billable entry carries an amount of "
                 "%s" % money_text(entry.amount), entry)
+        round_to = opts.get("round_to")
+        if round_to and entry.billable is True \
+                and secs is not None and secs > 0:
+            step = int(round_to) * 60
+            whole_secs = int(round(secs))
+            if whole_secs % step != 0:
+                rounded_secs = ((whole_secs + step - 1)
+                                // step) * step
+                rounded_mins = rounded_secs // 60
+                detail = ""
+                if entry.rate is not None and entry.rate > ZERO:
+                    rounded_amount = (
+                        entry.rate
+                        * Decimal(rounded_secs)
+                        / Decimal(3600)
+                    )
+                    detail = ", rounded amount %s" % money_text(
+                        rounded_amount)
+                add("warning", "unrounded-billable-duration",
+                    "billable duration %s is not a multiple "
+                    "of %d minutes; rounds up to %d minutes"
+                    "%s (%s)"
+                    % (duration_text(secs), int(round_to),
+                       rounded_mins, detail, _label(entry)),
+                    entry)
 
     _audit_duplicates(entries, add)
     _audit_overlaps(entries, add)
@@ -1485,6 +1511,10 @@ def build_parser():
         "--allow-weekends", action="store_true",
         help="do not warn about Saturday and Sunday work")
     parser.add_argument(
+        "--round-to", type=int, default=None,
+        help="warn on billable entries not rounded up to "
+             "this many minutes (e.g. 6 or 15)")
+    parser.add_argument(
         "--daily-capacity", type=float,
         default=DEFAULT_DAILY_CAPACITY,
         help="hours per user per day over which a warning "
@@ -1586,6 +1616,8 @@ def main(argv=None):
         problems.append("--break-minutes must be at least 0")
     if args.max_examples < 0:
         problems.append("--max-examples must be at least 0")
+    if args.round_to is not None and args.round_to <= 0:
+        problems.append("--round-to must be over 0")
     if problems:
         for problem in problems:
             print("error: " + problem, file=sys.stderr)
@@ -1603,6 +1635,7 @@ def main(argv=None):
         "work_start": args.work_start,
         "work_end": args.work_end,
         "allow_weekends": args.allow_weekends,
+        "round_to": args.round_to,
         "daily_capacity": args.daily_capacity,
         "weekly_capacity": args.weekly_capacity,
         "min_billable_share": args.min_billable_share,
