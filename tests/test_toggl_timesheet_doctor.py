@@ -1162,5 +1162,55 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("Health score: 44/100", out)
 
 
+class PerTagTests(unittest.TestCase):
+    def test_two_tags_on_one_entry_count_toward_both(self):
+        csv_text = make_csv([
+            {
+                "Tags": "rework, frontend",
+                "Duration": "02:00:00",
+                "Start time": "09:00:00",
+                "End time": "11:00:00",
+                "Billable": "Yes",
+                "Amount (USD)": "200.00",
+                "Rate (USD)": "100.00",
+            },
+            {
+                "Tags": "frontend",
+                "Duration": "01:00:00",
+                "Start time": "12:00:00",
+                "End time": "13:00:00",
+                "Billable": "No",
+                "Amount (USD)": "",
+                "Rate (USD)": "",
+            },
+        ])
+        code, out, err = run_cli(
+            csv_text, "--as-of", "2026-12-21", "--format", "json")
+        self.assertEqual(code, 0, err)
+        per_tag = json.loads(out)["summary"]["per_tag"]
+        self.assertEqual(
+            [t["tag"] for t in per_tag], ["frontend", "rework"])
+        self.assertEqual(per_tag[0]["entries"], 2)
+        self.assertEqual(per_tag[0]["hours"], "3.00")
+        self.assertEqual(per_tag[0]["billable_share_percent"], 66.7)
+        self.assertEqual(per_tag[0]["amount"], "200.00")
+        self.assertEqual(per_tag[1]["entries"], 1)
+        self.assertEqual(per_tag[1]["hours"], "2.00")
+        self.assertEqual(per_tag[1]["billable_share_percent"], 100.0)
+        self.assertEqual(per_tag[1]["amount"], "200.00")
+
+        _code_t, text_out, _ = run_cli(csv_text, "--as-of", "2026-12-21")
+        self.assertIn("Per-tag table", text_out)
+        self.assertIn("multiple tags count toward each", text_out)
+
+    def test_no_tags_column_gives_empty_per_tag(self):
+        header = [h for h in HEADER if h != "Tags"]
+        csv_text = make_csv([{}], header=header)
+        code, out, err = run_cli(
+            csv_text, "--as-of", "2026-12-21", "--format", "json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["summary"]["per_tag"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
