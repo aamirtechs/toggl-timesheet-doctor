@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toggl-timesheet-doctor"
+version = "1.0.0"
+description = "Offline auditor for a Toggl Track time entries CSV export: overlapping and duplicate entries, forgotten timers, missing project, client, description and tags, weekend and outside-hours work, billable entries with no rate or a wrong amount, days with no break, and weekly totals over capacity"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+
+[project.scripts]
+toggl-timesheet-doctor = "toggl_timesheet_doctor:main_entry"
+
+[tool.setuptools]
+py-modules = ["toggl_timesheet_doctor"]

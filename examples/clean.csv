@@ -1,0 +1,7 @@
+User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags,Amount (USD),Rate (USD)
+Alice Baker,alice@example.com,Acme,Website Redesign,Build,Homepage hero section build,Yes,2026-12-14,09:00:00,2026-12-14,11:45:00,02:45:00,dev,275.00,100.00
+Alice Baker,alice@example.com,Acme,Website Redesign,Build,Checkout form validation fix,Yes,2026-12-14,13:00:00,2026-12-14,16:15:00,03:15:00,dev,325.00,100.00
+Bob Chen,bob@example.com,Globex,Mobile App,Design,Onboarding screens design pass,Yes,2026-12-14,09:30:00,2026-12-14,12:00:00,02:30:00,design,200.00,80.00
+Bob Chen,bob@example.com,Globex,Mobile App,Design,Settings screen empty states,Yes,2026-12-14,13:30:00,2026-12-14,16:45:00,03:15:00,design,260.00,80.00
+Alice Baker,alice@example.com,Acme,Website Redesign,Review,Client review call and fixes list,Yes,2026-12-15,09:00:00,2026-12-15,12:30:00,03:30:00,meeting,350.00,100.00
+Bob Chen,bob@example.com,Globex,Mobile App,Build,Push notification permission flow,Yes,2026-12-16,10:00:00,2026-12-16,13:15:00,03:15:00,dev,260.00,80.00

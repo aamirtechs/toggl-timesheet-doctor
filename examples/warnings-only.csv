@@ -1,0 +1,10 @@
+User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags,Amount (USD),Rate (USD)
+Alice Baker,alice@example.com,Acme,Website Redesign,Build,Homepage hero section build,Yes,2026-12-19,10:00:00,2026-12-19,12:00:00,02:00:00,dev,200.00,100.00
+Bob Chen,bob@example.com,Globex,Mobile App,Build,Early deploy window checks,Yes,2026-12-14,05:30:00,2026-12-14,07:30:00,02:00:00,dev,200.00,100.00
+Carol Diaz,carol@example.com,Initech,,Support,Password reset queue cleared,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,support,200.00,100.00
+Dan Evans,dan@example.com,Umbrella,Data Migration,Build,work,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,dev,200.00,100.00
+Eve Foster,eve@example.com,Stark,Brand Refresh,Design,Logo concepts second round,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,,200.00,100.00
+Frank Green,frank@example.com,Wayne,Security Audit,Review,Access log review for admins,Yes,2026-12-14,09:00:00,2026-12-14,10:00:00,01:00:00,audit,,
+Grace Hall,grace@example.com,Cyberdyne,Support Retainer,Support,Internal training session prep,No,2026-12-14,09:00:00,2026-12-14,10:00:00,01:00:00,training,50.00,50.00
+Heidi Irving,heidi@example.com,Aperture,Release Ops,Deploy,Night release monitoring shift,Yes,2026-12-14,22:00:00,2026-12-15,01:00:00,03:00:00,ops,300.00,100.00
+Ivan Jones,ivan@example.com,Hooli,Search Tuning,Build,Ranking tweak smoke check,Yes,2026-12-14,09:00:00,2026-12-14,09:01:00,00:01:00,dev,1.67,100.00

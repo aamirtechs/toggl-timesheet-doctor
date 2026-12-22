@@ -1,0 +1,41 @@
+User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags,Amount (USD),Rate (USD)
+Alice Baker,alice@example.com,Acme,Website Redesign,Build,Homepage hero section build,Yes,2026-12-14,09:00:00,2026-12-14,12:00:00,03:00:00,dev,300.00,100.00
+Alice Baker,alice@example.com,Acme,Website Redesign,Build,Checkout form validation fix,Yes,2026-12-14,11:00:00,2026-12-14,13:00:00,02:00:00,dev,200.00,100.00
+Alice Baker,alice@example.com,Acme,Website Redesign,Build,Homepage hero section build,Yes,2026-12-14,09:00:00,2026-12-14,12:00:00,03:00:00,dev,300.00,100.00
+Bob Chen,bob@example.com,Globex,Mobile App,Build,Push notification permission flow,No,2026-12-14,09:00:00,2026-12-14,09:00:00,00:00:00,dev,0.00,80.00
+Carol Diaz,carol@example.com,Initech,Support Retainer,Support,Password reset queue cleared,No,2026-12-15,10:00:00,2026-12-15,09:00:00,,support,0.00,90.00
+Dan Evans,dan@example.com,Umbrella,Data Migration,Build,Customer records import mapping,Yes,2026-12-15,09:00:00,2026-12-15,17:00:00,05:00:00,dev,800.00,100.00
+Eve Foster,eve@example.com,Stark,Brand Refresh,Design,Logo concepts second round,Yes,2026-12-16,09:00:00,2026-12-17,10:00:00,25:00:00,design,2500.00,100.00
+Frank Green,frank@example.com,Wayne,Security Audit,Review,Access log review for admins,Yes,2026-12-25,09:00:00,2026-12-25,11:00:00,02:00:00,audit,200.00,100.00
+Grace Hall,grace@example.com,Globex,Website Redesign,Build,Product page template rebuild,Yes,2026-12-14,09:00:00,2026-12-14,12:00:00,03:00:00,dev,250.00,100.00
+,,Acme,Website Redesign,Build,Footer navigation rebuild,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,dev,200.00,100.00
+Ivan Jones,ivan@example.com,Hooli,Search Tuning,Build,Ranking tweak smoke check,Yes,,,2026-12-14,11:00:00,02:00:00,dev,200.00,100.00
+Judy King,judy@example.com,Initech,Onboarding,Design,Welcome email sequence draft,Yes,not-a-date,09:00:00,2026-12-14,11:00:00,02:00:00,design,200.00,100.00
+Karl Lopez,karl@example.com,Umbrella,Reporting,Build,Weekly sales report automation,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,abc,dev,200.00,100.00
+Mallory Nash,mallory@example.com,Stark,Brand Refresh,Design,Icon set for marketing pages,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,design,lots,100.00
+Alice Baker,alice@example.com,Acme,Website Redesign,Build,Weekend launch checklist fixes,Yes,2026-12-19,10:00:00,2026-12-19,12:00:00,02:00:00,dev,200.00,100.00
+Bob Chen,bob.chen@example.com,Globex,Mobile App,Build,Early deploy window checks,Yes,2026-12-14,05:00:00,2026-12-14,07:00:00,02:00:00,dev,160.00,80.00
+Carol Diaz,carol@example.com,Initech,,Support,Inbox triage for support queue,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,support,180.00,90.00
+Dan Evans,dan@example.com,Umbrella,Data Migration,Build,work,Yes,2026-12-16,09:00:00,2026-12-16,11:00:00,02:00:00,dev,200.00,100.00
+Eve Foster,eve@example.com,Stark,Brand Refresh,Design,Colour palette exploration,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,,200.00,100.00
+Frank Green,frank@example.com,Wayne,Security Audit,Review,Admin permissions audit pass,Yes,2026-12-14,09:00:00,2026-12-14,10:00:00,01:00:00,audit,,
+Grace Hall,grace@example.com,Cyberdyne,Support Retainer,Support,Internal training session prep,No,2026-12-15,09:00:00,2026-12-15,10:00:00,01:00:00,training,50.00,50.00
+Heidi Irving,heidi@example.com,Aperture,Release Ops,Deploy,Night release monitoring shift,Yes,2026-12-14,22:00:00,2026-12-15,01:00:00,03:00:00,ops,300.00,100.00
+Ivan Jones,ivan@example.com,Hooli,Search Tuning,Build,Search synonym list update,Yes,2026-12-14,09:00:00,2026-12-14,09:01:00,00:01:00,dev,1.67,100.00
+Judy King,judy@example.com,Initech,Onboarding,Design,Onboarding flow wireframes,Yes,2026-12-14,08:00:00,2026-12-14,21:00:00,13:00:00,design,1300.00,100.00
+Karl Lopez,karl@example.com,Umbrella,Reporting,Build,Dashboard chart fixes,No,2026-12-18,09:00:00,,,,dev,,
+Mallory Nash,mallory@example.com,Stark,Brand Refresh,Design,Landing page illustration draft,No,2026-12-21,09:00:00,,,,design,,
+Leo Park,, ,Onboarding,Design,,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,design,200.00,100.00
+Mia Reed,mia@example.com,Hooli,Search Tuning,Build,Typo corrections in help centre,No,2026-12-14,09:00:00,,,-01:00:00,dev,0.00,100.00
+Noah Scott,noah@example.com,Acme,Website Redesign,Review,Accessibility audit of checkout,Yes,2026-12-14,09:00:00,2026-12-14,10:00:00,01:00:00,audit,300.00,300.00
+Olivia Tran,olivia@example.com,Acme,Billing Portal,Build,Invoice PDF layout fixes,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,dev,180.00,90.00
+Pete Walsh,pete@example.com,Globex,Data Pipeline,Build,ETL job retry handling,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,dev,180.00,90.00
+Quinn Adams,quinn@example.com,Initech,Help Centre,Write,Password policy article update,Yes,2026-12-15,09:00:00,2026-12-15,11:00:00,02:00:00,writing,180.00,90.00
+Rosa Lima,rosa@example.com,Umbrella,CRM Cleanup,Build,Duplicate contact merge rules,Yes,2026-12-15,09:00:00,2026-12-15,11:00:00,02:00:00,dev,180.00,90.00
+Sam Ortiz,sam@example.com,Stark,Ad Campaigns,Design,Banner sizes for winter campaign,Yes,2026-12-16,09:00:00,2026-12-16,11:00:00,02:00:00,design,180.00,90.00
+Tina Brooks,tina@example.com,Wayne,Security Audit,Review,Two factor rollout support,Yes,2026-12-16,09:00:00,2026-12-16,11:00:00,02:00:00,audit,180.00,90.00
+Umar Farouk,umar@example.com,Cyberdyne,Support Retainer,Support,Escalated ticket investigation,Yes,2026-12-17,09:00:00,2026-12-17,11:00:00,02:00:00,support,180.00,90.00
+Vera Novak,vera@example.com,Aperture,Release Ops,Deploy,Staging environment refresh,Yes,2026-12-17,09:00:00,2026-12-17,11:00:00,02:00:00,ops,180.00,90.00
+Will Grant,will@example.com,Hooli,Search Tuning,Build,Facet filter performance pass,Yes,2026-12-18,09:00:00,2026-12-18,11:00:00,02:00:00,dev,180.00,90.00
+Xena Cole,xena@example.com,Acme,Billing Portal,Test,Payment retry test cases,Yes,2026-12-18,09:00:00,2026-12-18,11:00:00,02:00:00,qa,180.00,90.00
+Broken Row,broken@example.com,Acme,Website Redesign

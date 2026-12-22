@@ -1,0 +1,2530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toggl Timesheet Doctor - AamirTechs</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#d4a72c;--bg:#f6f8fb;--ink:#1c2733;--muted:#5b6b7c;--line:#d9e1ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:28px 20px;border-bottom:4px solid var(--gold)}
+header .wrap{max-width:880px;margin:0 auto}
+header h1{margin:0 0 6px;font-size:1.6rem}
+header p{margin:0;color:#c8d4e4}
+main{max-width:880px;margin:24px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(11,31,58,.08)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.card>label:first-child{margin-top:0}
+textarea{width:100%;min-height:180px;padding:10px;border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+input[type=text],input[type=number],select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:.95rem;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:4px}
+.grid label{margin:0 0 6px}
+.checks{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px}
+.checks label{margin:0;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:.95rem;cursor:pointer}
+button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.gold{background:var(--gold);color:#0b1f3a;font-weight:600}
+pre{background:#0b1f3a;color:#eef3f9;border-radius:8px;padding:16px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:60px;font-size:.85rem}
+footer{max-width:880px;margin:0 auto 32px;padding:0 20px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--navy)}
+.hint{color:var(--muted);font-size:.85rem;margin-top:6px;font-weight:400}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Toggl Timesheet Doctor</h1><p>Audit a Toggl Track time entries CSV export offline: overlapping and duplicate entries, forgotten timers, missing project, client, description and tags, weekend and outside-hours work, billable entries with no rate or a wrong amount, and weekly totals over capacity.</p></div></header>
+<main><div class="card">
+<label for="file">Input CSV file</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="input">Or paste the Toggl detailed report CSV</label>
+<textarea id="input" spellcheck="false" placeholder="Paste a Toggl Track detailed report CSV here, or load the sample."></textarea>
+<label>Options</label>
+<div class="grid">
+<div><label for="opt-format">Output <span class="hint">(--format)</span></label><select id="opt-format"><option value="text">Text</option><option value="json">JSON</option><option value="csv">CSV</option></select></div>
+<div><label for="opt-as-of">As of <span class="hint">(--as-of)</span></label><input type="text" id="opt-as-of" placeholder="YYYY-MM-DD"></div>
+<div><label for="opt-max-entry-hours">Max entry hours <span class="hint">(--max-entry-hours)</span></label><input type="text" id="opt-max-entry-hours" value="12"></div>
+<div><label for="opt-forgotten-hours">Forgotten hours <span class="hint">(--forgotten-hours)</span></label><input type="text" id="opt-forgotten-hours" value="24"></div>
+<div><label for="opt-min-entry-minutes">Min entry minutes <span class="hint">(--min-entry-minutes)</span></label><input type="text" id="opt-min-entry-minutes" value="2"></div>
+<div><label for="opt-work-start">Work start <span class="hint">(--work-start)</span></label><input type="text" id="opt-work-start" value="7"></div>
+<div><label for="opt-work-end">Work end <span class="hint">(--work-end)</span></label><input type="text" id="opt-work-end" value="20"></div>
+<div><label for="opt-daily-capacity">Daily capacity <span class="hint">(--daily-capacity)</span></label><input type="text" id="opt-daily-capacity" value="12"></div>
+<div><label for="opt-weekly-capacity">Weekly capacity <span class="hint">(--weekly-capacity)</span></label><input type="text" id="opt-weekly-capacity" value="45"></div>
+<div><label for="opt-min-billable-share">Min billable share <span class="hint">(--min-billable-share)</span></label><input type="text" id="opt-min-billable-share" value="0.5"></div>
+<div><label for="opt-amount-tolerance">Amount tolerance <span class="hint">(--amount-tolerance)</span></label><input type="text" id="opt-amount-tolerance" value="0.05"></div>
+<div><label for="opt-duration-tolerance-minutes">Duration tolerance minutes <span class="hint">(--duration-tolerance-minutes)</span></label><input type="text" id="opt-duration-tolerance-minutes" value="2"></div>
+<div><label for="opt-break-minutes">Break minutes <span class="hint">(--break-minutes)</span></label><input type="text" id="opt-break-minutes" value="30"></div>
+<div><label for="opt-fail-on">Fail on <span class="hint">(--fail-on)</span></label><select id="opt-fail-on"><option value="error">Error</option><option value="warning">Warning</option><option value="never">Never</option></select></div>
+<div><label for="opt-max">Max examples <span class="hint">(--max-examples)</span></label><input type="number" id="opt-max" step="1" value="5"></div>
+</div>
+<div class="checks">
+<label><input type="checkbox" id="opt-json"> JSON (--json)</label>
+<label><input type="checkbox" id="opt-check"> Check (--check)</label>
+<label><input type="checkbox" id="opt-strict"> Strict (--strict)</label>
+<label><input type="checkbox" id="opt-allow-weekends"> Allow weekends (--allow-weekends)</label>
+<label><input type="checkbox" id="opt-verbose"> Verbose (--verbose)</label>
+</div>
+<div class="row"><button class="gold" id="run" type="button">Run check</button><button class="alt" id="sample" type="button">Load sample</button><button class="alt" id="download" type="button">Download report</button></div>
+<p class="hint">The report above matches the CLI output exactly. In the CLI, --json is a shortcut for --format json, while --check, --strict and --fail-on only set the exit code, so they never change the printed report. An empty option field means the CLI default, and an empty as-of date means today. The sample loads with --as-of 2026-12-21 so its numbers match the README.</p>
+<label for="out">Report</label>
+<pre id="out">Your report will appear here.</pre>
+</div></main>
+<footer>
+<p>Built by AamirTechs. <a href="https://aamirtechs.github.io/">All tools</a> | <a href="https://github.com/aamirtechs/toggl-timesheet-doctor">Source</a></p>
+<p>Privacy: this tool runs 100% in your browser, nothing is uploaded.</p>
+</footer>
+<script id="core">
+// Pure logic port of toggl_timesheet_doctor.py. No DOM access
+// in this block.
+var PY_WS_CLASS = "\\t\\n\\v\\f\\r \\x1c-\\x1f\\x85\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+var PY_STRIP_RE = new RegExp("^[" + PY_WS_CLASS + "]+|[" + PY_WS_CLASS + "]+$", "g");
+var PY_WS_RUN_RE = new RegExp("[" + PY_WS_CLASS + "]+", "g");
+function pyStrip(s) { return String(s).replace(PY_STRIP_RE, ""); }
+function cpLen(s) { return Array.from(String(s)).length; }
+function cpSlice(s, n) { return Array.from(String(s)).slice(0, n).join(""); }
+function cmpPyStr(a, b) {
+  var aa = Array.from(String(a)), bb = Array.from(String(b));
+  var n = Math.min(aa.length, bb.length);
+  for (var i = 0; i < n; i++) {
+    var ca = aa[i].codePointAt(0), cb = bb[i].codePointAt(0);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+  }
+  return aa.length === bb.length ? 0 : (aa.length < bb.length ? -1 : 1);
+}
+function padRightCp(s, width) {
+  s = String(s);
+  var missing = width - cpLen(s);
+  return missing > 0 ? s + " ".repeat(missing) : s;
+}
+function padLeftCp(s, width) {
+  s = String(s);
+  var missing = width - cpLen(s);
+  return missing > 0 ? " ".repeat(missing) + s : s;
+}
+var NON_PRINTABLE_RE = /[\p{C}\p{Z}]/u;
+function hexPad(cp, w) { var h = cp.toString(16); while (h.length < w) h = "0" + h; return h; }
+function pyRepr(s) {
+  s = String(s);
+  var quote = "'";
+  if (s.indexOf("'") >= 0 && s.indexOf('"') < 0) quote = '"';
+  var out = quote;
+  for (const ch of s) {
+    var cp = ch.codePointAt(0);
+    if (ch === quote || ch === "\\") out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (cp === 0x20 || !NON_PRINTABLE_RE.test(ch)) out += ch;
+    else if (cp < 0x100) out += "\\x" + hexPad(cp, 2);
+    else if (cp < 0x10000) out += "\\u" + hexPad(cp, 4);
+    else out += "\\U" + hexPad(cp, 8);
+  }
+  return out + quote;
+}
+function UsageError(message) { var e = new Error(message); e.isUsageError = true; return e; }
+function pyJsonEscape(s) {
+  var out = '"';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i), ch = s[i];
+    if (ch === '"') out += '\\"';
+    else if (ch === "\\") out += "\\\\";
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (ch === "\b") out += "\\b";
+    else if (ch === "\f") out += "\\f";
+    else if (c < 0x20 || c > 0x7e) {
+      var hex = c.toString(16);
+      while (hex.length < 4) hex = "0" + hex;
+      out += "\\u" + hex;
+    } else out += ch;
+  }
+  return out + '"';
+}
+// Python floats keep their float spelling in JSON (80.0, not
+// 80), so float values travel in a small wrapper.
+function PyFloat(v) { return { __pyFloat: v }; }
+function pyFloatRepr(v) {
+  if (Number.isNaN(v)) return "nan";
+  if (v === Infinity) return "inf";
+  if (v === -Infinity) return "-inf";
+  if (v === 0) return Object.is(v, -0) ? "-0.0" : "0.0";
+  var sign = v < 0 ? "-" : "";
+  var expText = Math.abs(v).toExponential();
+  var ePos = expText.indexOf("e");
+  var mantissa = expText.slice(0, ePos);
+  var exp = parseInt(expText.slice(ePos + 1), 10);
+  var digits = mantissa.replace(".", "");
+  if (exp < -4 || exp >= 16) {
+    var mant = digits.charAt(0) +
+      (digits.length > 1 ? "." + digits.slice(1) : "");
+    var expDigits = String(Math.abs(exp));
+    if (expDigits.length < 2) expDigits = "0" + expDigits;
+    return sign + mant + "e" + (exp < 0 ? "-" : "+") + expDigits;
+  }
+  var intDigits = exp + 1;
+  if (intDigits <= 0)
+    return sign + "0." + "0".repeat(-intDigits) + digits;
+  if (digits.length <= intDigits)
+    return sign + digits + "0".repeat(intDigits - digits.length) + ".0";
+  return sign + digits.slice(0, intDigits) + "." + digits.slice(intDigits);
+}
+function pyJson(value, ind) {
+  var pad = " ".repeat(ind), pad2 = " ".repeat(ind + 2);
+  if (value === null || value === undefined) return "null";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  if (typeof value === "object" && "__pyFloat" in value) {
+    var fv = value.__pyFloat;
+    if (Number.isNaN(fv)) return "NaN";
+    if (fv === Infinity) return "Infinity";
+    if (fv === -Infinity) return "-Infinity";
+    return pyFloatRepr(fv);
+  }
+  if (typeof value === "number" || typeof value === "bigint")
+    return String(value);
+  if (typeof value === "string") return pyJsonEscape(value);
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return "[\n" + value.map(function (item) {
+      return pad2 + pyJson(item, ind + 2);
+    }).join(",\n") + "\n" + pad + "]";
+  }
+  // Maps keep Python dict insertion order even for numeric keys.
+  var keys = value instanceof Map ? Array.from(value.keys())
+                                  : Object.keys(value);
+  if (!keys.length) return "{}";
+  return "{\n" + keys.map(function (k) {
+    var v = value instanceof Map ? value.get(k) : value[k];
+    return pad2 + pyJsonEscape(k) + ": " + pyJson(v, ind + 2);
+  }).join(",\n") + "\n" + pad + "}";
+}
+// Unicode decimal digit blocks: [first code point, value of first].
+var ND_BLOCKS = [[48, 0], [1632, 0], [1776, 0], [1984, 0], [2406, 0], [2534, 0], [2662, 0], [2790, 0], [2918, 0], [3046, 0], [3174, 0], [3302, 0], [3430, 0], [3558, 0], [3664, 0], [3792, 0], [3872, 0], [4160, 0], [4240, 0], [6112, 0], [6160, 0], [6470, 0], [6608, 0], [6784, 0], [6800, 0], [6992, 0], [7088, 0], [7232, 0], [7248, 0], [42528, 0], [43216, 0], [43264, 0], [43472, 0], [43504, 0], [43600, 0], [44016, 0], [65296, 0], [66720, 0], [68912, 0], [69734, 0], [69872, 0], [69942, 0], [70096, 0], [70384, 0], [70736, 0], [70864, 0], [71248, 0], [71360, 0], [71472, 0], [71904, 0], [72016, 0], [72784, 0], [73040, 0], [73120, 0], [73552, 0], [92768, 0], [92864, 0], [93008, 0], [120782, 0], [120792, 0], [120802, 0], [120812, 0], [120822, 0], [123200, 0], [123632, 0], [124144, 0], [125264, 0], [130032, 0]];
+function digitValue(ch) {
+  var cp = ch.codePointAt(0);
+  for (var i = 0; i < ND_BLOCKS.length; i++) {
+    if (cp >= ND_BLOCKS[i][0] && cp < ND_BLOCKS[i][0] + 10) return cp - ND_BLOCKS[i][0];
+  }
+  return null;
+}
+function foldDigits(s) {
+  var out = "";
+  for (const ch of s) {
+    var v = digitValue(ch);
+    out += v !== null ? String(v) : ch;
+  }
+  return out;
+}
+// Python format(value, ".Nf"): round half even on the exact
+// binary double, unlike Number.prototype.toFixed.
+function formatFixedPy(value, decimals) {
+  var sign = "";
+  var v = value;
+  if (v < 0 || Object.is(v, -0)) { sign = "-"; v = -v; }
+  var scale = 10n ** BigInt(decimals);
+  var scaled;
+  if (v === 0) {
+    scaled = 0n;
+  } else {
+    var buf = new DataView(new ArrayBuffer(8));
+    buf.setFloat64(0, v);
+    var bits = buf.getBigUint64(0);
+    var expBits = Number((bits >> 52n) & 0x7ffn);
+    var frac = bits & ((1n << 52n) - 1n);
+    var mant, exp;
+    if (expBits === 0) { mant = frac; exp = -1074; }
+    else { mant = frac + (1n << 52n); exp = expBits - 1075; }
+    var num = mant * scale, den = 1n;
+    if (exp >= 0) num = num << BigInt(exp);
+    else den = den << BigInt(-exp);
+    var q = num / den, r = num % den;
+    if (r * 2n > den || (r * 2n === den && q % 2n === 1n)) q += 1n;
+    scaled = q;
+  }
+  var digits = scaled.toString();
+  if (decimals === 0) return sign + digits;
+  while (digits.length <= decimals) digits = "0" + digits;
+  return sign + digits.slice(0, digits.length - decimals) + "." +
+    digits.slice(digits.length - decimals);
+}
+// Python "%g": six significant digits, trailing zeros dropped,
+// exponent form outside the -4 to 6 exponent window.
+function pyG(value) {
+  if (Number.isNaN(value)) return "nan";
+  if (value === Infinity) return "inf";
+  if (value === -Infinity) return "-inf";
+  if (value === 0) return Object.is(value, -0) ? "-0" : "0";
+  var sign = value < 0 ? "-" : "";
+  var expText = Math.abs(value).toExponential(5);
+  var ePos = expText.indexOf("e");
+  var digits = expText.slice(0, ePos).replace(".", "")
+    .replace(/0+$/, "");
+  if (!digits) digits = "0";
+  var exp = parseInt(expText.slice(ePos + 1), 10);
+  if (exp < -4 || exp >= 6) {
+    var mant = digits.charAt(0) +
+      (digits.length > 1 ? "." + digits.slice(1) : "");
+    var expDigits = String(Math.abs(exp));
+    if (expDigits.length < 2) expDigits = "0" + expDigits;
+    return sign + mant + "e" + (exp < 0 ? "-" : "+") + expDigits;
+  }
+  var intDigits = exp + 1;
+  if (intDigits <= 0)
+    return sign + "0." + "0".repeat(-intDigits) + digits;
+  if (digits.length <= intDigits)
+    return sign + digits + "0".repeat(intDigits - digits.length);
+  return sign + digits.slice(0, intDigits) + "." +
+    digits.slice(intDigits);
+}
+// Python float(): surrounding whitespace from a narrower set
+// than str.strip(), Unicode digits, underscores between
+// digits, inf, infinity and nan.
+var FLOAT_WS_CLASS = "\\t\\n\\v\\f\\r \\x85\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+function pyFloat(text) {
+  var t = String(text).replace(
+    new RegExp("^[" + FLOAT_WS_CLASS + "]+|[" + FLOAT_WS_CLASS + "]+$", "g"),
+    "");
+  var folded = foldDigits(t);
+  var m = /^([+-]?)(inf|infinity|nan)$/i.exec(folded);
+  if (m) {
+    if (m[2].toLowerCase() === "nan") return NaN;
+    return m[1] === "-" ? -Infinity : Infinity;
+  }
+  var DIG = "\\d(?:_?\\d)*";
+  var re = new RegExp("^[+-]?(?:(?:" + DIG + ")(?:\\.(?:(?:" + DIG +
+                      "))?)?|\\.(?:" + DIG + "))(?:[eE][+-]?(?:" +
+                      DIG + "))?$");
+  if (!re.test(folded)) return null;
+  return parseFloat(folded.replace(/_/g, ""));
+}
+
+// Decimal with CPython context semantics: precision 28, half even.
+// A value is {s: 1 or -1, c: BigInt coefficient, e: exponent} for
+// s * c * 10^e, or {s, special: "inf" or "nan"}.
+var DEC_PREC = 28;
+function decMake(sign, coef, exp) {
+  return { s: sign < 0 ? -1 : 1, c: coef, e: exp, special: null };
+}
+function decSpecial(sign, kind) {
+  return { s: sign < 0 ? -1 : 1, c: 0n, e: 0, special: kind };
+}
+function decDigits(coef) { return coef === 0n ? 1 : coef.toString().length; }
+function decParse(text) {
+  // Python Decimal(str): whitespace trimmed, underscores ignored,
+  // Unicode decimal digits accepted, inf/infinity/nan spellings.
+  var t = pyStrip(String(text)).replace(/_/g, "");
+  var m = /^([+-]?)(inf(?:inity)?|s?nan\d*)$/i.exec(t);
+  if (m) {
+    var kind = /^s?nan/i.test(m[2]) ? "nan" : "inf";
+    return decSpecial(m[1] === "-" ? -1 : 1, kind);
+  }
+  var norm = normalizeDigits(t);
+  m = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/.exec(norm);
+  if (!m) return null;
+  var intPart = m[2] || "";
+  var fracPart = m[3] !== undefined ? m[3] : (m[4] || "");
+  var coef = BigInt(intPart + fracPart || "0");
+  var exp = -fracPart.length + (m[5] ? parseInt(m[5], 10) : 0);
+  return decMake(m[1] === "-" ? -1 : 1, coef, exp);
+}
+function decRoundContext(d) {
+  if (d.special || d.c === 0n) return d;
+  var digits = decDigits(d.c);
+  if (digits <= DEC_PREC) return d;
+  var drop = digits - DEC_PREC;
+  var divisor = 10n ** BigInt(drop);
+  var q = d.c / divisor, r = d.c % divisor;
+  var half = divisor / 2n;
+  if (r > half || (r === half && q % 2n === 1n)) q += 1n;
+  var exp = d.e + drop;
+  if (decDigits(q) > DEC_PREC) { q = q / 10n; exp += 1; }
+  return decMake(d.s, q, exp);
+}
+function decIsZero(d) { return !d.special && d.c === 0n; }
+function decCmp(a, b) {
+  if (a.special === "nan" || b.special === "nan")
+    throw new Error("InvalidOperation: comparison with NaN");
+  if (a.special === "inf" || b.special === "inf") {
+    var av = a.special === "inf" ? a.s : 0;
+    var bv = b.special === "inf" ? b.s : 0;
+    if (av !== bv) return av < bv ? -1 : 1;
+    if (a.special === "inf" && b.special === "inf")
+      return a.s === b.s ? 0 : (a.s < b.s ? -1 : 1);
+    return a.special === "inf" ? a.s : -b.s;
+  }
+  if (decIsZero(a) && decIsZero(b)) return 0;
+  if (a.s !== b.s) return a.s < b.s ? -1 : 1;
+  var mag = decCmpMagnitude(a, b);
+  return a.s > 0 ? mag : -mag;
+}
+function decCmpMagnitude(a, b) {
+  if (decIsZero(a)) return decIsZero(b) ? 0 : -1;
+  if (decIsZero(b)) return 1;
+  var adjA = decDigits(a.c) + a.e;
+  var adjB = decDigits(b.c) + b.e;
+  if (adjA !== adjB) return adjA < adjB ? -1 : 1;
+  var e = Math.min(a.e, b.e);
+  var ca = a.c * (10n ** BigInt(a.e - e));
+  var cb = b.c * (10n ** BigInt(b.e - e));
+  return ca === cb ? 0 : (ca < cb ? -1 : 1);
+}
+function decAdd(a, b) {
+  if (a.special === "nan" || b.special === "nan")
+    return decSpecial(1, "nan");
+  if (a.special === "inf" || b.special === "inf") {
+    if (a.special === "inf" && b.special === "inf" && a.s !== b.s)
+      return decSpecial(1, "nan");
+    return a.special === "inf" ? a : b;
+  }
+  var e = Math.min(a.e, b.e);
+  var ca = BigInt(a.s) * a.c * (10n ** BigInt(a.e - e));
+  var cb = BigInt(b.s) * b.c * (10n ** BigInt(b.e - e));
+  var sum = ca + cb;
+  if (sum === 0n) {
+    var negZero = a.s < 0 && b.s < 0 && decIsZero(a) && decIsZero(b);
+    return decMake(negZero ? -1 : 1, 0n, e);
+  }
+  return decRoundContext(
+    decMake(sum < 0n ? -1 : 1, sum < 0n ? -sum : sum, e));
+}
+function decSub(a, b) {
+  var flipped = b.special ? decSpecial(-b.s, b.special)
+                          : decMake(-b.s, b.c, b.e);
+  return decAdd(a, flipped);
+}
+function decMul(a, b) {
+  if (a.special === "nan" || b.special === "nan")
+    return decSpecial(1, "nan");
+  if (a.special === "inf" || b.special === "inf") {
+    var other = a.special === "inf" ? b : a;
+    if (decIsZero(other)) return decSpecial(1, "nan");
+    return decSpecial(a.s * b.s, "inf");
+  }
+  return decRoundContext(decMake(a.s * b.s, a.c * b.c, a.e + b.e));
+}
+function decDiv(a, b) {
+  if (a.special === "nan" || b.special === "nan")
+    return decSpecial(1, "nan");
+  if (b.special === "inf")
+    return a.special === "inf" ? decSpecial(1, "nan")
+                               : decMake(a.s * b.s, 0n, 0);
+  if (a.special === "inf") return decSpecial(a.s * b.s, "inf");
+  if (decIsZero(b)) {
+    if (decIsZero(a)) return decSpecial(1, "nan");
+    throw new Error("DivisionByZero");
+  }
+  if (decIsZero(a)) return decMake(a.s * b.s, 0n, a.e - b.e);
+  // Correctly rounded to 28 significant digits, half even.
+  var num = a.c, den = b.c;
+  var shift = DEC_PREC + 2 - (decDigits(num) - decDigits(den));
+  var scaledNum, scaledDen;
+  if (shift >= 0) {
+    scaledNum = num * (10n ** BigInt(shift));
+    scaledDen = den;
+  } else {
+    scaledNum = num;
+    scaledDen = den * (10n ** BigInt(-shift));
+  }
+  var q = scaledNum / scaledDen;
+  var r = scaledNum % scaledDen;
+  var exp = a.e - b.e - shift;
+  // q has DEC_PREC+1 or DEC_PREC+2 digits; round the tail off,
+  // remembering whether the division remainder was nonzero.
+  var sticky = r !== 0n;
+  while (decDigits(q) > DEC_PREC) {
+    var last = q % 10n;
+    q = q / 10n;
+    exp += 1;
+    if (decDigits(q) === DEC_PREC) {
+      if (last > 5n || (last === 5n && (sticky || q % 2n === 1n)))
+        q += 1n;
+      break;
+    }
+    if (last !== 0n) sticky = true;
+  }
+  if (decDigits(q) > DEC_PREC) { q = q / 10n; exp += 1; }
+  return decMake(a.s * b.s, q, exp);
+}
+function decNeg(d) {
+  // Unary minus applies the context: -0 and -(-0) are both +0.
+  if (d.special) return decSpecial(-d.s, d.special);
+  if (decIsZero(d)) return decMake(1, 0n, d.e);
+  return decRoundContext(decMake(-d.s, d.c, d.e));
+}
+function decAbs(d) {
+  if (d.special) return decSpecial(1, d.special);
+  return decRoundContext(decMake(1, d.c, d.e));
+}
+function decQuantize(d, targetExp) {
+  if (d.special)
+    throw new Error("InvalidOperation: quantize of " + d.special);
+  var coef, exp = targetExp;
+  if (d.e >= targetExp) {
+    coef = d.c * (10n ** BigInt(d.e - targetExp));
+  } else {
+    var drop = targetExp - d.e;
+    if (drop > decDigits(d.c) + 1)
+      return decMake(d.s, 0n, exp);
+    var divisor = 10n ** BigInt(drop);
+    coef = d.c / divisor;
+    var r = d.c % divisor;
+    var half = divisor / 2n;
+    if (r > half || (r === half && coef % 2n === 1n)) coef += 1n;
+  }
+  if (decDigits(coef) > DEC_PREC)
+    throw new Error("InvalidOperation: quantize result too long");
+  return decMake(d.s, coef, exp);
+}
+function decNormalize(d) {
+  if (d.special) return d;
+  var r = decRoundContext(d);
+  if (decIsZero(r)) return decMake(r.s, 0n, 0);
+  var coef = r.c, exp = r.e;
+  while (coef % 10n === 0n) { coef = coef / 10n; exp += 1; }
+  return decMake(r.s, coef, exp);
+}
+function decFormatF(d) {
+  if (d.special === "inf") return d.s < 0 ? "-Infinity" : "Infinity";
+  if (d.special === "nan") return d.s < 0 ? "-NaN" : "NaN";
+  var digits = d.c.toString();
+  var out;
+  if (d.e >= 0) {
+    out = digits + "0".repeat(d.e);
+  } else if (digits.length > -d.e) {
+    out = digits.slice(0, digits.length + d.e) + "." +
+          digits.slice(digits.length + d.e);
+  } else {
+    out = "0." + "0".repeat(-d.e - digits.length) + digits;
+  }
+  return (d.s < 0 ? "-" : "") + out;
+}
+function decKey(d) {
+  // Numeric equality key: 1.0, 1.00 and -0 all match their peers.
+  if (d.special) return d.special + d.s;
+  var n = decNormalize(d);
+  if (decIsZero(n)) return "0";
+  return n.s + ":" + n.c.toString() + ":" + n.e;
+}
+var DEC_ZERO = decMake(1, 0n, 0);
+function normalizeDigits(s) { return foldDigits(s); }
+var VERSION = "1.0.0";
+var GENERIC_DESCRIPTIONS = new Set([
+  "work", "working", "task", "tasks", "meeting", "meetings",
+  "misc", "miscellaneous", "other", "stuff", "admin",
+  "general", "untitled", "no title", "time", "hours", "job",
+  "project", "client work", "calls", "email", "emails"
+]);
+// Canonical field order matters: it is the Python dict order
+// in ALIASES, and earlier fields claim a column first.
+var ALIASES = [
+  ["user", ["user", "member", "name", "full name", "username",
+            "employee", "person"]],
+  ["email", ["email", "e mail", "user email", "member email"]],
+  ["client", ["client", "client name"]],
+  ["project", ["project", "project name"]],
+  ["task", ["task", "task name"]],
+  ["description", ["description", "entry description", "title",
+                   "what", "notes", "note"]],
+  ["billable", ["billable", "is billable", "billable?"]],
+  ["start_date", ["start date", "start day"]],
+  ["start_time", ["start time"]],
+  ["start", ["start", "started", "start datetime",
+             "start date time", "begin", "from"]],
+  ["end_date", ["end date", "stop date", "end day"]],
+  ["end_time", ["end time", "stop time"]],
+  ["end", ["end", "stop", "ended", "end datetime",
+           "end date time", "stop datetime", "to", "until"]],
+  ["duration", ["duration", "hours", "time", "elapsed",
+                "duration hours", "duration h",
+                "duration seconds", "duration secs",
+                "duration minutes", "duration mins"]],
+  ["tags", ["tags", "tag", "labels"]],
+  ["amount", ["amount", "billable amount", "total amount",
+              "amount billed"]],
+  ["rate", ["rate", "hourly rate", "billable rate",
+            "rate per hour"]]
+];
+// Datetimes are {y, mo, d, h, mi, s, us, days, secs}: days is
+// a civil day count since 1970-01-01 and secs the timestamp
+// in seconds as a float, so differences match Python.
+function daysFromCivil(y, m, d) {
+  var yy = m <= 2 ? y - 1 : y;
+  var era = Math.floor(yy / 400);
+  var yoe = yy - era * 400;
+  var mp = m > 2 ? m - 3 : m + 9;
+  var doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+  var doe = yoe * 365 + Math.floor(yoe / 4) -
+    Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+function civilFromDays(z) {
+  var zz = z + 719468;
+  var era = Math.floor(zz / 146097);
+  var doe = zz - era * 146097;
+  var yoe = Math.floor((doe - Math.floor(doe / 1460) +
+    Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  var y = yoe + era * 400;
+  var doy = doe - (365 * yoe + Math.floor(yoe / 4) -
+    Math.floor(yoe / 100));
+  var mp = Math.floor((5 * doy + 2) / 153);
+  var d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  var m = mp < 10 ? mp + 3 : mp - 9;
+  return [m <= 2 ? y + 1 : y, m, d];
+}
+function makeDateTime(y, mo, d, h, mi, s, us) {
+  h = h || 0; mi = mi || 0; s = s || 0; us = us || 0;
+  if (y < 1 || y > 9999 || mo < 1 || mo > 12 || d < 1)
+    return null;
+  var leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  var dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30,
+             31, 30, 31];
+  if (d > dim[mo - 1]) return null;
+  if (h > 23 || mi > 59 || s > 59 || us > 999999) return null;
+  var days = daysFromCivil(y, mo, d);
+  return { y: y, mo: mo, d: d, h: h, mi: mi, s: s, us: us,
+           days: days,
+           secs: days * 86400 + h * 3600 + mi * 60 + s +
+                 us / 1000000 };
+}
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function padYear(y) {
+  var t = String(y);
+  while (t.length < 4) t = "0" + t;
+  return t;
+}
+function isoDay(dt) {
+  return padYear(dt.y) + "-" + pad2(dt.mo) + "-" + pad2(dt.d);
+}
+function fmtDayTime(dt) {
+  return isoDay(dt) + " " + pad2(dt.h) + ":" + pad2(dt.mi);
+}
+function weekdayOf(dt) {
+  return ((dt.days + 3) % 7 + 7) % 7;
+}
+var WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday",
+                     "Thursday", "Friday", "Saturday",
+                     "Sunday"];
+function isoCalendar(dt) {
+  // ISO week date: the Thursday of this week sets the year.
+  var dow = weekdayOf(dt) + 1;
+  var thursday = dt.days + (4 - dow);
+  var isoYear = civilFromDays(thursday)[0];
+  var jan1 = daysFromCivil(isoYear, 1, 1);
+  var week = Math.floor((thursday - jan1) / 7) + 1;
+  return [isoYear, week];
+}
+function addSeconds(dt, seconds) {
+  var totalUs = Math.round((dt.secs + seconds) * 1000000);
+  var days = Math.floor(totalUs / 86400000000);
+  var rem = totalUs - days * 86400000000;
+  var ymd = civilFromDays(days);
+  var h = Math.floor(rem / 3600000000);
+  rem -= h * 3600000000;
+  var mi = Math.floor(rem / 60000000);
+  rem -= mi * 60000000;
+  var s = Math.floor(rem / 1000000);
+  var us = rem - s * 1000000;
+  return makeDateTime(ymd[0], ymd[1], ymd[2], h, mi, s, us);
+}
+function roundHalfEvenInt(value) {
+  if (!isFinite(value)) return value;
+  var floor = Math.floor(value);
+  var diff = value - floor;
+  if (diff > 0.5) return floor + 1;
+  if (diff < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+function normalizeHeader(header) {
+  var text = pyStrip(header || "").toLowerCase();
+  text = text.replace(/\([^)]*\)/g, " ");
+  text = text.split("_").join(" ").split("-").join(" ");
+  text = text.replace(/[^a-z0-9? ]/g, " ");
+  return text.replace(/ +/g, " ").replace(/^ | $/g, "");
+}
+function mapHeaders(headers) {
+  var mapping = new Map();
+  var normalized = headers.map(normalizeHeader);
+  var used = new Set();
+  ALIASES.forEach(function (pair) {
+    for (var i = 0; i < normalized.length; i++) {
+      if (pair[1].indexOf(normalized[i]) >= 0 && !used.has(i)) {
+        mapping.set(pair[0], i);
+        used.add(i);
+        break;
+      }
+    }
+  });
+  ["amount", "rate"].forEach(function (fieldName) {
+    if (mapping.has(fieldName)) return;
+    for (var i = 0; i < normalized.length; i++) {
+      if (used.has(i)) continue;
+      if (normalized[i] === fieldName ||
+          normalized[i].indexOf(fieldName + " ") === 0) {
+        mapping.set(fieldName, i);
+        used.add(i);
+        break;
+      }
+    }
+  });
+  if (!mapping.has("start_date") && !mapping.has("start")) {
+    for (var i = 0; i < normalized.length; i++) {
+      if (normalized[i] === "date" && !used.has(i)) {
+        mapping.set("start_date", i);
+        used.add(i);
+        break;
+      }
+    }
+  }
+  return mapping;
+}
+function parseMoney(text) {
+  if (text === null || text === undefined) return null;
+  var raw = pyStrip(String(text));
+  if (!raw || raw === "-" || raw === "--") return null;
+  var negative = false;
+  if (raw.charAt(0) === "(" &&
+      raw.charAt(raw.length - 1) === ")") {
+    negative = true;
+    raw = pyStrip(raw.slice(1, -1));
+  }
+  raw = raw.replace(
+    /\b(usd|eur|gbp|aud|cad|nzd|chf|jpy|inr|pkr)\b/gi, " ");
+  raw = pyStrip(raw.split("$").join(" ").split("€").join(" ")
+    .split("£").join(" "));
+  if (raw.charAt(raw.length - 1) === "-") {
+    negative = true;
+    raw = pyStrip(raw.slice(0, -1));
+  }
+  if (raw.charAt(0) === "+") raw = pyStrip(raw.slice(1));
+  if (raw.charAt(0) === "-") {
+    negative = true;
+    raw = pyStrip(raw.slice(1));
+  }
+  raw = raw.split(" ").join("");
+  if (!raw) return null;
+  if (raw.indexOf(",") >= 0 && raw.indexOf(".") >= 0) {
+    if (raw.lastIndexOf(",") > raw.lastIndexOf(".")) {
+      raw = raw.split(".").join("").split(",").join(".");
+    } else {
+      raw = raw.split(",").join("");
+    }
+  } else if (raw.indexOf(",") >= 0) {
+    var parts = raw.split(",");
+    if (parts.length === 2 && parts[1].length !== 3) {
+      raw = raw.split(",").join(".");
+    } else {
+      raw = raw.split(",").join("");
+    }
+  }
+  var value = decParse(raw);
+  if (value === null) return null;
+  return negative ? decNeg(value) : value;
+}
+function parseBillable(text) {
+  if (text === null || text === undefined) return null;
+  var raw = pyStrip(String(text)).toLowerCase();
+  if (!raw) return null;
+  if (["yes", "y", "true", "1", "billable", "billed"]
+      .indexOf(raw) >= 0) return true;
+  if (["no", "n", "false", "0", "non billable",
+       "non-billable", "not billable", "unbillable"]
+      .indexOf(raw) >= 0) return false;
+  return null;
+}
+function parseDuration(text, header) {
+  if (text === null || text === undefined) return null;
+  var raw = pyStrip(String(text)).toLowerCase();
+  if (!raw || raw === "-" || raw === "--") return null;
+  var sign = 1.0;
+  if (raw.charAt(0) === "-") {
+    sign = -1.0;
+    raw = pyStrip(raw.slice(1));
+  } else if (raw.charAt(0) === "+") {
+    raw = pyStrip(raw.slice(1));
+  }
+  var folded = foldDigits(raw);
+  var match = /^(\d+):([0-5]?\d)(?::([0-5]?\d))?$/
+    .exec(folded);
+  if (match) {
+    return sign * (parseInt(match[1], 10) * 3600 +
+                   parseInt(match[2], 10) * 60 +
+                   parseInt(match[3] || "0", 10));
+  }
+  var WS = "[" + PY_WS_CLASS + "]";
+  var unitRe = new RegExp(
+    "^(?:(\\d+(?:\\.\\d+)?)" + WS + "*h)?" + WS + "*" +
+    "(?:(\\d+(?:\\.\\d+)?)" + WS + "*m(?:in)?)?" + WS + "*" +
+    "(?:(\\d+(?:\\.\\d+)?)" + WS + "*s(?:ec)?)?$");
+  match = unitRe.exec(folded);
+  if (match && (match[1] !== undefined ||
+                match[2] !== undefined ||
+                match[3] !== undefined)) {
+    return sign * (parseFloat(match[1] || "0") * 3600 +
+                   parseFloat(match[2] || "0") * 60 +
+                   parseFloat(match[3] || "0"));
+  }
+  var value = pyFloat(raw.split(",").join("."));
+  if (value === null) return null;
+  var name = (header || "").toLowerCase();
+  if (name.indexOf("second") >= 0 || name.indexOf("secs") >= 0)
+    return sign * value;
+  if (name.indexOf("minute") >= 0 || name.indexOf("mins") >= 0)
+    return sign * value * 60;
+  return sign * value * 3600;
+}
+var MONTH_ABBR = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5,
+                   jun: 6, jul: 7, aug: 8, sep: 9, oct: 10,
+                   nov: 11, dec: 12 };
+var MONTH_FULL = { january: 1, february: 2, march: 3,
+                   april: 4, may: 5, june: 6, july: 7,
+                   august: 8, september: 9, october: 10,
+                   november: 11, december: 12 };
+// CPython strptime building blocks. A space in a format
+// matches any run of whitespace.
+var SP_Y = "(\\d{4})";
+var SP_MO = "(1[0-2]|0[1-9]|[1-9])";
+var SP_DY = "(3[01]|[12]\\d|0[1-9]|[1-9]| [1-9])";
+var SP_HR = "(2[0-3]|[0-1]\\d|\\d)";
+var SP_MS = "([0-5]\\d|\\d)";
+var SP_SEC = "(6[0-1]|[0-5]\\d|\\d)";
+var SP_I = "(1[0-2]|0[1-9]|[1-9])";
+var SP_ABBR = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|" +
+              "nov|dec)";
+var SP_FULL = "(january|february|march|april|may|june|" +
+              "july|august|september|october|november|" +
+              "december)";
+var SP_WS = "[" + PY_WS_CLASS + "]+";
+function spNum(s) { return parseInt(s, 10); }
+function strptimeDateFormats() {
+  return [
+    [SP_Y + "-" + SP_MO + "-" + SP_DY,
+     function (m) { return [spNum(m[1]), spNum(m[2]),
+                            spNum(m[3])]; }],
+    [SP_Y + "/" + SP_MO + "/" + SP_DY,
+     function (m) { return [spNum(m[1]), spNum(m[2]),
+                            spNum(m[3])]; }],
+    [SP_MO + "/" + SP_DY + "/" + SP_Y,
+     function (m) { return [spNum(m[3]), spNum(m[1]),
+                            spNum(m[2])]; }],
+    [SP_DY + "\\." + SP_MO + "\\." + SP_Y,
+     function (m) { return [spNum(m[3]), spNum(m[2]),
+                            spNum(m[1])]; }],
+    [SP_DY + "-" + SP_MO + "-" + SP_Y,
+     function (m) { return [spNum(m[3]), spNum(m[2]),
+                            spNum(m[1])]; }],
+    [SP_ABBR + SP_WS + SP_DY + SP_WS + SP_Y,
+     function (m) { return [spNum(m[3]),
+                            MONTH_ABBR[m[1].toLowerCase()],
+                            spNum(m[2])]; }],
+    [SP_FULL + SP_WS + SP_DY + SP_WS + SP_Y,
+     function (m) { return [spNum(m[3]),
+                            MONTH_FULL[m[1].toLowerCase()],
+                            spNum(m[2])]; }],
+    [SP_DY + SP_WS + SP_ABBR + SP_WS + SP_Y,
+     function (m) { return [spNum(m[3]),
+                            MONTH_ABBR[m[2].toLowerCase()],
+                            spNum(m[1])]; }],
+    [SP_DY + SP_WS + SP_FULL + SP_WS + SP_Y,
+     function (m) { return [spNum(m[3]),
+                            MONTH_FULL[m[2].toLowerCase()],
+                            spNum(m[1])]; }],
+    ["(\\d{4})(\\d{2})(\\d{2})",
+     function (m) { return [spNum(m[1]), spNum(m[2]),
+                            spNum(m[3])]; }]
+  ];
+}
+function tryStrptimeDates(text) {
+  var formats = strptimeDateFormats();
+  for (var i = 0; i < formats.length; i++) {
+    var m = new RegExp("^" + formats[i][0] + "$", "i")
+      .exec(text);
+    if (m) {
+      var ymd = formats[i][1](m);
+      var dt = makeDateTime(ymd[0], ymd[1], ymd[2]);
+      if (dt !== null) return dt;
+    }
+  }
+  return null;
+}
+function tryStrptimeDatetimes(text) {
+  var formats = [
+    [SP_Y + "-" + SP_MO + "-" + SP_DY + SP_WS + SP_HR + ":" +
+     SP_MS + ":" + SP_SEC, [1, 2, 3, 4, 5, 6]],
+    [SP_Y + "-" + SP_MO + "-" + SP_DY + SP_WS + SP_HR + ":" +
+     SP_MS, [1, 2, 3, 4, 5, 0]],
+    [SP_Y + "/" + SP_MO + "/" + SP_DY + SP_WS + SP_HR + ":" +
+     SP_MS + ":" + SP_SEC, [1, 2, 3, 4, 5, 6]],
+    [SP_Y + "/" + SP_MO + "/" + SP_DY + SP_WS + SP_HR + ":" +
+     SP_MS, [1, 2, 3, 4, 5, 0]],
+    [SP_MO + "/" + SP_DY + "/" + SP_Y + SP_WS + SP_HR + ":" +
+     SP_MS + ":" + SP_SEC, [3, 1, 2, 4, 5, 6]],
+    [SP_MO + "/" + SP_DY + "/" + SP_Y + SP_WS + SP_HR + ":" +
+     SP_MS, [3, 1, 2, 4, 5, 0]],
+    [SP_MO + "/" + SP_DY + "/" + SP_Y + SP_WS + SP_I + ":" +
+     SP_MS + ":" + SP_SEC + SP_WS + "(am|pm)",
+     [3, 1, 2, 4, 5, 6, 7]],
+    [SP_MO + "/" + SP_DY + "/" + SP_Y + SP_WS + SP_I + ":" +
+     SP_MS + SP_WS + "(am|pm)", [3, 1, 2, 4, 5, 0, 6]],
+    [SP_DY + "\\." + SP_MO + "\\." + SP_Y + SP_WS + SP_HR +
+     ":" + SP_MS + ":" + SP_SEC, [3, 2, 1, 4, 5, 6]],
+    [SP_DY + "\\." + SP_MO + "\\." + SP_Y + SP_WS + SP_HR +
+     ":" + SP_MS, [3, 2, 1, 4, 5, 0]],
+    [SP_ABBR + SP_WS + SP_DY + SP_WS + SP_Y + SP_WS + SP_HR +
+     ":" + SP_MS + ":" + SP_SEC, [3, 1, 2, 4, 5, 6]],
+    [SP_ABBR + SP_WS + SP_DY + SP_WS + SP_Y + SP_WS + SP_HR +
+     ":" + SP_MS, [3, 1, 2, 4, 5, 0]]
+  ];
+  for (var i = 0; i < formats.length; i++) {
+    var m = new RegExp("^" + formats[i][0] + "$", "i")
+      .exec(text);
+    if (!m) continue;
+    var idx = formats[i][1];
+    var monthRaw = m[idx[1]];
+    var month = /^\d+$/.test(monthRaw) ? spNum(monthRaw)
+      : MONTH_ABBR[monthRaw.toLowerCase()];
+    var hour = spNum(m[idx[3]]);
+    if (idx.length > 6) {
+      var ampm = m[idx[6]].toLowerCase();
+      if (ampm === "am") hour = hour % 12;
+      else hour = hour % 12 + 12;
+    }
+    var dt = makeDateTime(spNum(m[idx[0]]), month,
+                          spNum(m[idx[2]]), hour,
+                          spNum(m[idx[4]]),
+                          idx[5] ? spNum(m[idx[5]]) : 0);
+    if (dt !== null) return dt;
+  }
+  return null;
+}
+function parseIsoDatetime(text) {
+  // datetime.fromisoformat: calendar or week date, an
+  // optional single character separator, then a time with an
+  // optional fractional part and timezone offset, which the
+  // CLI drops.
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:(.)(.+))?$/
+    .exec(text);
+  var ymd = null, rest = null;
+  if (m) {
+    ymd = [spNum(m[1]), spNum(m[2]), spNum(m[3])];
+    if (m[4] === undefined) {
+      return makeDateTime(ymd[0], ymd[1], ymd[2]);
+    }
+    rest = m[5];
+  } else if ((m = /^(\d{4})(\d{2})(\d{2})(?:(.)(.+))?$/
+              .exec(text))) {
+    ymd = [spNum(m[1]), spNum(m[2]), spNum(m[3])];
+    if (m[4] === undefined)
+      return makeDateTime(ymd[0], ymd[1], ymd[2]);
+    rest = m[5];
+  } else if ((m = /^(\d{4})-?W(\d{2})-?(\d)(?:(.)(.+))?$/
+              .exec(text))) {
+    var year = spNum(m[1]), week = spNum(m[2]);
+    var dow = spNum(m[3]);
+    if (week < 1 || week > 53 || dow < 1 || dow > 7)
+      return null;
+    var jan4 = daysFromCivil(year, 1, 4);
+    var jan4Dow = ((jan4 + 3) % 7 + 7) % 7 + 1;
+    var monday = jan4 - (jan4Dow - 1) + (week - 1) * 7;
+    var days = monday + dow - 1;
+    ymd = civilFromDays(days);
+    if (civilFromDays(days)[0] !== year &&
+        week === 53) {
+      // A 53rd week that lands in the next ISO year is
+      // still accepted by fromisoformat only when that
+      // year really has 53 weeks; the day count above
+      // already reflects the true calendar either way.
+    }
+    if (m[4] === undefined)
+      return makeDateTime(ymd[0], ymd[1], ymd[2]);
+    rest = m[5];
+  } else {
+    return null;
+  }
+  var tm = /^(\d{2})(?::?(\d{2})(?::?(\d{2})(?:[.,](\d+))?)?)?([+-]\d{2}(?::?\d{2}(?::?\d{2}(?:[.,]\d+)?)?)?)?$/
+    .exec(rest);
+  if (!tm) return null;
+  var us = 0;
+  if (tm[4]) {
+    var frac = (tm[4] + "000000").slice(0, 6);
+    us = spNum(frac);
+  }
+  return makeDateTime(ymd[0], ymd[1], ymd[2], spNum(tm[1]),
+                      tm[2] ? spNum(tm[2]) : 0,
+                      tm[3] ? spNum(tm[3]) : 0, us);
+}
+function parseDateTime(text) {
+  if (text === null || text === undefined) return null;
+  var raw = pyStrip(String(text));
+  if (!raw) return null;
+  var iso = raw.charAt(raw.length - 1) === "Z"
+    ? raw.slice(0, -1) + "+00:00" : raw;
+  var parsed = parseIsoDatetime(iso);
+  if (parsed !== null) return parsed;
+  var cleaned = raw.replace(
+    new RegExp("[" + PY_WS_CLASS + "]*([+-]\\d{2}:?\\d{2}|" +
+               "utc|gmt)$", "i"), "");
+  cleaned = pyStrip(cleaned.split(",").join(" ")
+    .replace(new RegExp("[" + PY_WS_CLASS + "]+", "g"), " "));
+  parsed = tryStrptimeDatetimes(cleaned);
+  if (parsed !== null) return parsed;
+  return tryStrptimeDates(cleaned);
+}
+function parseDate(text) {
+  if (text === null || text === undefined) return null;
+  var raw = pyStrip(String(text)).split(",").join(" ");
+  raw = raw.replace(new RegExp("[" + PY_WS_CLASS + "]+", "g"),
+                    " ");
+  if (!pyStrip(raw)) return null;
+  if (raw.indexOf("T") >= 0) raw = raw.split("T")[0];
+  var parsed = tryStrptimeDates(raw);
+  if (parsed !== null) return parsed;
+  parsed = parseDateTime(text);
+  if (parsed === null) return null;
+  return makeDateTime(parsed.y, parsed.mo, parsed.d);
+}
+function parseTime(text) {
+  if (text === null || text === undefined) return null;
+  var raw = pyStrip(String(text)).toUpperCase();
+  if (!raw) return null;
+  var m = new RegExp("^" + SP_HR + ":" + SP_MS + ":" +
+                     SP_SEC + "$").exec(raw);
+  if (m) {
+    var h = spNum(m[1]), mi = spNum(m[2]), s = spNum(m[3]);
+    return (h <= 23 && mi <= 59 && s <= 59)
+      ? [h, mi, s] : null;
+  }
+  m = new RegExp("^" + SP_HR + ":" + SP_MS + "$").exec(raw);
+  if (m) {
+    h = spNum(m[1]); mi = spNum(m[2]);
+    return (h <= 23 && mi <= 59) ? [h, mi, 0] : null;
+  }
+  m = new RegExp("^" + SP_I + ":" + SP_MS + ":" + SP_SEC +
+                 SP_WS + "(AM|PM)$").exec(raw);
+  if (m) {
+    h = spNum(m[1]) % 12 + (m[4] === "PM" ? 12 : 0);
+    mi = spNum(m[2]); s = spNum(m[3]);
+    return (mi <= 59 && s <= 59) ? [h, mi, s] : null;
+  }
+  m = new RegExp("^" + SP_I + ":" + SP_MS + SP_WS +
+                 "(AM|PM)$").exec(raw);
+  if (m) {
+    h = spNum(m[1]) % 12 + (m[3] === "PM" ? 12 : 0);
+    mi = spNum(m[2]);
+    return mi <= 59 ? [h, mi, 0] : null;
+  }
+  m = new RegExp("^" + SP_I + SP_WS + "(AM|PM)$").exec(raw);
+  if (m) {
+    h = spNum(m[1]) % 12 + (m[2] === "PM" ? 12 : 0);
+    return [h, 0, 0];
+  }
+  return null;
+}
+function moneyText(value) {
+  return decFormatF(decQuantize(value, -2));
+}
+function hoursText(seconds) {
+  if (seconds === null || seconds === undefined) return "-";
+  return formatFixedPy(seconds / 3600.0, 2);
+}
+function durationText(seconds) {
+  if (seconds === null || seconds === undefined) return "-";
+  var sign = seconds < 0 ? "-" : "";
+  var total = roundHalfEvenInt(Math.abs(seconds));
+  var h = Math.floor(total / 3600);
+  var mi = Math.floor((total % 3600) / 60);
+  var s = total % 60;
+  return sign + h + ":" + pad2(mi) + ":" + pad2(s);
+}
+// CSV parsing with CPython csv module semantics for the
+// detected delimiter, as when the CLI opens the file with
+// newline=''. A bare CR, a CRLF and an LF all end a record
+// outside quotes, and a field past the 131072 character
+// limit is fatal.
+function parseNextRecord(text, pos, delimiter) {
+  if (pos >= text.length) return null;
+  var row = [], field = "", fieldCp = 0;
+  var state = 0, touched = false;
+  function append(ch) {
+    field += ch;
+    var code = ch.charCodeAt(0);
+    if (code < 0xDC00 || code > 0xDFFF) fieldCp++;
+    if (fieldCp > 131072)
+      throw UsageError("cannot parse input as CSV: field " +
+                       "larger than field limit (131072)");
+  }
+  function endField() { row.push(field); field = ""; fieldCp = 0; }
+  function finish(nextPos) {
+    if (!touched && row.length === 0 && field === "")
+      return { cells: [], nextPos: nextPos };
+    endField();
+    return { cells: row, nextPos: nextPos };
+  }
+  for (var i = pos; i < text.length; i++) {
+    var ch = text[i];
+    if (state === 2) {
+      if (ch === '"') state = 3; else append(ch);
+      continue;
+    }
+    if (state === 3) {
+      if (ch === '"') { append('"'); state = 2; continue; }
+      state = 1;
+    }
+    if (ch === delimiter) {
+      endField(); state = 0; touched = true; continue;
+    }
+    if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && i + 1 < text.length &&
+          text[i + 1] === "\n")
+        return finish(i + 2);
+      return finish(i + 1);
+    }
+    if (state === 0 && ch === '"') {
+      state = 2; touched = true; continue;
+    }
+    append(ch); state = 1; touched = true;
+  }
+  return finish(text.length);
+}
+function detectDelimiter(headerLine) {
+  var delimiters = [",", "\t", ";", "|"];
+  var best = ",", bestCount = 0;
+  delimiters.forEach(function (d) {
+    var count = headerLine.split(d).length - 1;
+    if (count > bestCount) { best = d; bestCount = count; }
+  });
+  return bestCount ? best : ",";
+}
+function firstLine(text) {
+  var m = /^([^\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]*)/.exec(text);
+  return m ? m[1] : "";
+}
+function cellOf(cells, mapping, fieldName) {
+  var index = mapping.get(fieldName);
+  if (index === undefined || index >= cells.length) return "";
+  return pyStrip(cells[index] || "");
+}
+function combineDateTime(dateText, timeText, combinedText) {
+  if (combinedText) {
+    var parsed = parseDateTime(combinedText);
+    return [parsed, parsed ? "ok" : "invalid"];
+  }
+  if (!dateText && !timeText) return [null, "missing"];
+  var day = dateText ? parseDate(dateText) : null;
+  var clock = timeText ? parseTime(timeText) : null;
+  if (dateText && day === null) return [null, "invalid"];
+  if (timeText && clock === null) return [null, "invalid"];
+  if (day === null) return [null, "missing"];
+  clock = clock || [0, 0, 0];
+  return [makeDateTime(day.y, day.mo, day.d, clock[0],
+                       clock[1], clock[2]), "ok"];
+}
+function entrySeconds(entry) {
+  if (entry.start !== null && entry.end !== null)
+    return entry.end.secs - entry.start.secs;
+  return entry.stated_seconds;
+}
+function parseEntries(inputText) {
+  var text = inputText === undefined || inputText === null
+    ? "" : String(inputText);
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  if (!pyStrip(text)) throw UsageError("the file is empty");
+  var delimiter = detectDelimiter(firstLine(text));
+  var rows = [];
+  var pos = 0, parsed;
+  while ((parsed = parseNextRecord(text, pos, delimiter))
+         !== null) {
+    rows.push(parsed.cells);
+    pos = parsed.nextPos;
+  }
+  if (!rows.length) throw UsageError("the file is empty");
+  var headers = rows[0];
+  var mapping = mapHeaders(headers);
+  var hasWhen = ["start", "start_date", "duration"]
+    .some(function (n) { return mapping.has(n); });
+  var hasWho = ["user", "project", "description"]
+    .some(function (n) { return mapping.has(n); });
+  if (!hasWhen || !hasWho) {
+    throw UsageError(
+      "no start or duration column, or no user, project " +
+      "or description column, so this is not a Toggl " +
+      "time entries export (headers found: " +
+      headers.map(function (h) { return pyStrip(h); })
+        .filter(function (h) { return h; }).join(", ") + ")");
+  }
+  var present = new Set(mapping.keys());
+  var durationHeader = mapping.has("duration")
+    ? headers[mapping.get("duration")] : "";
+  var entries = [];
+  var findings = [];
+  for (var offset = 0; offset < rows.length - 1; offset++) {
+    var cells = rows[offset + 1];
+    var rowNumber = offset + 2;
+    if (!cells.some(function (c) { return pyStrip(c || ""); }))
+      continue;
+    if (cells.length !== headers.length) {
+      findings.push({
+        severity: "error", code: "malformed-row",
+        message: "row has " + cells.length +
+          " cells but the header has " + headers.length +
+          ", so a column has shifted; the row is skipped",
+        row: rowNumber, user: "", project: "", client: ""
+      });
+      continue;
+    }
+    var entry = {
+      row: rowNumber, user: "", email: "", client: "",
+      project: "", task: "", description: "",
+      billable: null, start: null, end: null,
+      stated_seconds: null, tags: [], amount: null,
+      rate: null, present: present, inferred_end: false,
+      _start_state: "missing", _end_state: "missing",
+      _end_date_given: false
+    };
+    entry.user = cellOf(cells, mapping, "user");
+    entry.email = cellOf(cells, mapping, "email");
+    entry.client = cellOf(cells, mapping, "client");
+    entry.project = cellOf(cells, mapping, "project");
+    entry.task = cellOf(cells, mapping, "task");
+    entry.description = cellOf(cells, mapping, "description");
+    var rawTags = cellOf(cells, mapping, "tags");
+    entry.tags = rawTags.split(/[;,]/)
+      .map(function (t) { return pyStrip(t); })
+      .filter(function (t) { return t; });
+    var rawBillable = cellOf(cells, mapping, "billable");
+    entry.billable = parseBillable(rawBillable);
+    if (rawBillable && entry.billable === null) {
+      findings.push({
+        severity: "warning", code: "invalid-billable",
+        message: "billable value " + pyRepr(rawBillable) +
+          " is not a yes or no, so the entry is treated " +
+          "as unknown",
+        row: rowNumber, user: entry.user,
+        project: entry.project, client: entry.client
+      });
+    }
+    var rawDuration = cellOf(cells, mapping, "duration");
+    if (rawDuration) {
+      entry.stated_seconds = parseDuration(rawDuration,
+                                           durationHeader);
+      if (entry.stated_seconds === null) {
+        findings.push({
+          severity: "error", code: "invalid-duration",
+          message: "duration " + pyRepr(rawDuration) +
+            " does not parse",
+          row: rowNumber, user: entry.user,
+          project: entry.project, client: entry.client
+        });
+      }
+    }
+    ["amount", "rate"].forEach(function (fieldName) {
+      var raw = cellOf(cells, mapping, fieldName);
+      if (raw) {
+        var value = parseMoney(raw);
+        if (value === null) {
+          findings.push({
+            severity: "error", code: "invalid-" + fieldName,
+            message: fieldName + " " + pyRepr(raw) +
+              " does not parse as money",
+            row: rowNumber, user: entry.user,
+            project: entry.project, client: entry.client
+          });
+        } else {
+          entry[fieldName] = value;
+        }
+      }
+    });
+    var startPair = combineDateTime(
+      cellOf(cells, mapping, "start_date"),
+      cellOf(cells, mapping, "start_time"),
+      cellOf(cells, mapping, "start"));
+    var endPair = combineDateTime(
+      cellOf(cells, mapping, "end_date"),
+      cellOf(cells, mapping, "end_time"),
+      cellOf(cells, mapping, "end"));
+    entry.start = startPair[0];
+    entry.end = endPair[0];
+    entry._start_state = startPair[1];
+    entry._end_state = endPair[1];
+    entry._end_date_given = !!(cellOf(cells, mapping,
+                                      "end_date") ||
+                               cellOf(cells, mapping, "end"));
+    if (entry.start !== null && entry.end !== null &&
+        !entry._end_date_given &&
+        entry.end.secs <= entry.start.secs) {
+      entry.end = addSeconds(entry.end, 86400);
+    }
+    if (entry.start !== null && entry.end === null &&
+        entry.stated_seconds !== null &&
+        entry.stated_seconds > 0) {
+      entry.end = addSeconds(entry.start,
+                             entry.stated_seconds);
+      entry.inferred_end = true;
+    }
+    entries.push(entry);
+  }
+  return { entries: entries, findings: findings,
+           present: present };
+}
+function whoOf(entry) { return entry.user || "(no user)"; }
+function labelOf(entry) {
+  var bits = [];
+  if (entry.start !== null) bits.push(fmtDayTime(entry.start));
+  if (entry.project) bits.push(entry.project);
+  if (entry.description)
+    bits.push(cpSlice(entry.description, 40));
+  return bits.length ? bits.join(" ") : "row " + entry.row;
+}
+function audit(entries, asOf, opts) {
+  var findings = [];
+  function add(severity, code, message, entry, user, project) {
+    findings.push({
+      severity: severity, code: code, message: message,
+      row: entry ? entry.row : null,
+      user: entry ? entry.user : (user || ""),
+      project: entry ? entry.project : (project || ""),
+      client: entry ? entry.client : ""
+    });
+  }
+  entries.forEach(function (entry) {
+    var present = entry.present;
+    var secs = entrySeconds(entry);
+    if (present.has("user") && !entry.user) {
+      add("error", "missing-user",
+          "entry has no user, so its hours belong to " +
+          "nobody on payroll", entry);
+    }
+    if (present.has("email")) {
+      if (entry.user && !entry.email) {
+        add("warning", "missing-email",
+            whoOf(entry) + " has no email address", entry);
+      } else if (entry.email &&
+                 entry.email.indexOf("@") < 0) {
+        add("warning", "invalid-email",
+            "email " + pyRepr(entry.email) +
+            " has no @ in it", entry);
+      }
+    }
+    if (present.has("project") && !entry.project) {
+      add("warning", "missing-project",
+          "entry has no project (" + labelOf(entry) + ")",
+          entry);
+    }
+    if (present.has("client") && entry.project &&
+        !entry.client) {
+      add("warning", "missing-client",
+          "project " + entry.project +
+          " entry has no client, so it cannot be " +
+          "invoiced to anyone", entry);
+    }
+    if (present.has("description") && !entry.description) {
+      add("warning", "missing-description",
+          "entry has no description (" + labelOf(entry) +
+          ")", entry);
+    } else if (entry.description) {
+      var lowered = pyStrip(entry.description).toLowerCase();
+      if (GENERIC_DESCRIPTIONS.has(lowered) ||
+          cpLen(lowered) < 4) {
+        add("warning", "generic-description",
+            "description " + pyRepr(entry.description) +
+            " says nothing a client or manager can check",
+            entry);
+      }
+    }
+    if (present.has("tags") && !entry.tags.length) {
+      add("warning", "missing-tags",
+          "entry has no tags (" + labelOf(entry) + ")",
+          entry);
+    }
+    if (entry._start_state === "missing") {
+      add("error", "missing-start",
+          "entry has no start date or time", entry);
+    } else if (entry._start_state === "invalid") {
+      add("error", "invalid-start",
+          "start date or time does not parse", entry);
+    }
+    if (entry._end_state === "invalid") {
+      add("error", "invalid-end",
+          "end date or time does not parse", entry);
+    }
+    if (entry.start !== null && entry.start.days > asOf.days) {
+      add("error", "future-entry",
+          "entry starts " + fmtDayTime(entry.start) +
+          ", after the audit date " + isoDay(asOf), entry);
+    }
+    if (entry.end !== null && entry.start !== null &&
+        entry.end.secs < entry.start.secs) {
+      add("error", "end-before-start",
+          "entry ends " + fmtDayTime(entry.end) +
+          " before it starts " + fmtDayTime(entry.start),
+          entry);
+    }
+    var running = entry.start !== null && entry.end === null &&
+      entry.stated_seconds === null;
+    if (running) {
+      var ageDays = asOf.days - entry.start.days;
+      if (ageDays >= 1) {
+        add("error", "stale-running-entry",
+            "timer started " + fmtDayTime(entry.start) +
+            " is still running " + ageDays +
+            " day(s) later, so it was forgotten", entry);
+      } else {
+        add("warning", "running-entry",
+            "timer started " + fmtDayTime(entry.start) +
+            " has no end or duration yet", entry);
+      }
+    }
+    if (entry.stated_seconds !== null &&
+        entry.stated_seconds < 0) {
+      add("error", "negative-duration",
+          "stated duration is " +
+          durationText(entry.stated_seconds), entry);
+    } else if (secs !== null && secs === 0) {
+      add("error", "zero-duration",
+          "entry lasts no time at all (" + labelOf(entry) +
+          ")", entry);
+    } else if (secs !== null && secs > 0) {
+      var hours = secs / 3600.0;
+      if (hours > opts.forgotten_hours) {
+        add("error", "forgotten-timer",
+            "entry runs " + formatFixedPy(hours, 2) +
+            " hours (" + labelOf(entry) + "), over the " +
+            pyG(opts.forgotten_hours) +
+            " hour forgotten timer limit; somebody left " +
+            "it running", entry);
+      } else if (hours > opts.max_entry_hours) {
+        add("warning", "long-entry",
+            "single entry runs " + formatFixedPy(hours, 2) +
+            " hours (" + labelOf(entry) + "), over the " +
+            pyG(opts.max_entry_hours) + " hour limit",
+            entry);
+      }
+      if (secs < opts.min_entry_minutes * 60) {
+        add("warning", "short-entry",
+            "entry lasts " + durationText(secs) +
+            ", under the " + pyG(opts.min_entry_minutes) +
+            " minute minimum; a misclick or a timer " +
+            "stopped at once", entry);
+      }
+    }
+    if (entry.start !== null && entry.end !== null &&
+        !entry.inferred_end &&
+        entry.stated_seconds !== null &&
+        entry.stated_seconds >= 0 &&
+        entry.end.secs >= entry.start.secs) {
+      var actual = entry.end.secs - entry.start.secs;
+      var drift = Math.abs(actual - entry.stated_seconds);
+      if (drift > opts.duration_tolerance_minutes * 60) {
+        add("error", "duration-mismatch",
+            "stated duration " +
+            durationText(entry.stated_seconds) +
+            " but start to end is " + durationText(actual) +
+            ", a " + durationText(drift) + " difference (" +
+            labelOf(entry) + ")", entry);
+      }
+    }
+    if (entry.start !== null) {
+      if (!opts.allow_weekends &&
+          weekdayOf(entry.start) >= 5) {
+        add("warning", "weekend-work",
+            "entry starts on a " +
+            WEEKDAY_NAMES[weekdayOf(entry.start)] + " (" +
+            labelOf(entry) + ")", entry);
+      }
+      var outside = entry.start.h < opts.work_start;
+      if (entry.end !== null && secs && secs > 0) {
+        if (entry.end.days === entry.start.days) {
+          if (entry.end.h > opts.work_end ||
+              (entry.end.h === opts.work_end &&
+               entry.end.mi > 0)) {
+            outside = true;
+          }
+        } else if (!(entry.end.h === 0 && entry.end.mi === 0 &&
+                     entry.end.s === 0 &&
+                     entry.end.us === 0)) {
+          outside = true;
+        }
+      }
+      if (outside) {
+        add("warning", "outside-work-hours",
+            "entry runs outside " + pad2(opts.work_start) +
+            ":00 to " + pad2(opts.work_end) + ":00 (" +
+            pad2(entry.start.h) + ":" +
+            pad2(entry.start.mi) + " to " +
+            (entry.end ? fmtDayTime(entry.end) : "?") + ")",
+            entry);
+      }
+      if (entry.end !== null &&
+          entry.end.days > entry.start.days &&
+          !(entry.end.h === 0 && entry.end.mi === 0 &&
+            entry.end.s === 0 && entry.end.us === 0 &&
+            entry.end.days - entry.start.days === 1)) {
+        add("warning", "crosses-midnight",
+            "entry crosses midnight (" +
+            fmtDayTime(entry.start) + " to " +
+            fmtDayTime(entry.end) +
+            "), so its hours land on two days", entry);
+      }
+    }
+    if (entry.amount !== null &&
+        decCmp(entry.amount, DEC_ZERO) < 0) {
+      add("error", "negative-amount",
+          "amount is " + moneyText(entry.amount), entry);
+    }
+    if (entry.rate !== null &&
+        decCmp(entry.rate, DEC_ZERO) < 0) {
+      add("error", "negative-rate",
+          "rate is " + moneyText(entry.rate), entry);
+    }
+    if (entry.billable === true) {
+      if (present.has("rate") && (entry.rate === null ||
+          decIsZero(entry.rate))) {
+        add("warning", "billable-no-rate",
+            "billable entry has no rate, so it bills at " +
+            "zero (" + labelOf(entry) + ")", entry);
+      }
+      if (present.has("amount") && (entry.amount === null ||
+          decIsZero(entry.amount))) {
+        add("warning", "billable-no-amount",
+            "billable entry has no amount (" +
+            labelOf(entry) + ")", entry);
+      }
+      if (entry.rate !== null &&
+          decCmp(entry.rate, DEC_ZERO) > 0 &&
+          entry.amount !== null && secs !== null && secs > 0) {
+        var expected = decDiv(
+          decMul(entry.rate, decParse(pyFloatRepr(secs))),
+          decParse("3600"));
+        if (decCmp(decAbs(decSub(entry.amount, expected)),
+                   opts.amount_tolerance) > 0) {
+          add("error", "billable-amount-mismatch",
+              "amount " + moneyText(entry.amount) + " but " +
+              formatFixedPy(secs / 3600.0, 2) +
+              " hours at rate " + moneyText(entry.rate) +
+              " is " + moneyText(expected) + " (" +
+              labelOf(entry) + ")", entry);
+        }
+      }
+    }
+    if (entry.billable === false && entry.amount !== null &&
+        decCmp(entry.amount, DEC_ZERO) > 0) {
+      add("warning", "nonbillable-amount",
+          "non-billable entry carries an amount of " +
+          moneyText(entry.amount), entry);
+    }
+  });
+  auditDuplicates(entries, add);
+  auditOverlaps(entries, add);
+  auditRates(entries, add);
+  auditDaysAndWeeks(entries, opts, add);
+  auditPeople(entries, opts, add);
+  auditProjects(entries, add);
+  return findings;
+}
+function auditDuplicates(entries, add) {
+  var seen = new Map();
+  entries.forEach(function (entry) {
+    if (entry.start === null) return;
+    var key = JSON.stringify([
+      entry.user.toLowerCase(), entry.start.secs,
+      entry.end ? entry.end.secs : null,
+      entry.project.toLowerCase(),
+      entry.description.toLowerCase()]);
+    if (seen.has(key)) {
+      add("error", "duplicate-entry",
+          "exact copy of row " + seen.get(key).row +
+          " (same user, start, end, project and " +
+          "description: " + labelOf(entry) +
+          "), so the hours count twice", entry);
+    } else {
+      seen.set(key, entry);
+    }
+  });
+}
+function auditOverlaps(entries, add) {
+  var byUser = new Map();
+  entries.forEach(function (entry) {
+    if (entry.start !== null && entry.end !== null &&
+        entry.end.secs > entry.start.secs) {
+      var key = entry.user.toLowerCase();
+      if (!byUser.has(key)) byUser.set(key, []);
+      byUser.get(key).push(entry);
+    }
+  });
+  Array.from(byUser.keys()).sort(cmpPyStr)
+    .forEach(function (userKey) {
+      var ordered = byUser.get(userKey).slice().sort(
+        function (a, b) {
+          if (a.start.secs !== b.start.secs)
+            return a.start.secs - b.start.secs;
+          if (a.end.secs !== b.end.secs)
+            return a.end.secs - b.end.secs;
+          return a.row - b.row;
+        });
+      var duplicateRows = new Set();
+      var seen = new Set();
+      ordered.forEach(function (entry) {
+        var key = JSON.stringify([
+          entry.start.secs, entry.end.secs,
+          entry.project.toLowerCase(),
+          entry.description.toLowerCase()]);
+        if (seen.has(key)) duplicateRows.add(entry.row);
+        seen.add(key);
+      });
+      var furthest = null;
+      ordered.forEach(function (entry) {
+        if (furthest !== null &&
+            entry.start.secs < furthest.end.secs &&
+            !duplicateRows.has(entry.row)) {
+          var overlap = Math.min(entry.end.secs,
+                                 furthest.end.secs) -
+            entry.start.secs;
+          add("error", "overlap",
+              whoOf(entry) + " overlaps row " + furthest.row +
+              " by " + durationText(overlap) + " (" +
+              labelOf(entry) +
+              "), so the same minutes are logged twice",
+              entry);
+        }
+        if (furthest === null ||
+            entry.end.secs > furthest.end.secs) {
+          furthest = entry;
+        }
+      });
+    });
+}
+function decToFloat(d) {
+  if (d.special === "inf") return d.s * Infinity;
+  if (d.special === "nan") return NaN;
+  return parseFloat(decFormatF(d));
+}
+function auditRates(entries, add) {
+  var byProject = new Map();
+  entries.forEach(function (entry) {
+    if (entry.billable === true && entry.rate !== null &&
+        decCmp(entry.rate, DEC_ZERO) > 0 && entry.project) {
+      if (!byProject.has(entry.project))
+        byProject.set(entry.project, []);
+      byProject.get(entry.project).push(entry);
+    }
+  });
+  Array.from(byProject.keys()).sort(cmpPyStr)
+    .forEach(function (project) {
+      var group = byProject.get(project);
+      if (group.length < 3) return;
+      var values = group.map(function (e) {
+        return decToFloat(e.rate);
+      }).sort(function (a, b) { return a - b; });
+      var mid = Math.floor(values.length / 2);
+      var middle = values.length % 2
+        ? values[mid]
+        : (values[mid - 1] + values[mid]) / 2;
+      if (middle <= 0) return;
+      group.forEach(function (entry) {
+        var rate = decToFloat(entry.rate);
+        if (Math.abs(rate - middle) > 0.5 * middle) {
+          add("warning", "rate-outlier",
+              "rate " + moneyText(entry.rate) +
+              " on project " + project +
+              " is far from the project median rate " +
+              moneyText(decParse(pyFloatRepr(middle))) +
+              " (" + labelOf(entry) + ")", entry);
+        }
+      });
+    });
+}
+function validSeconds(entry) {
+  var secs = entrySeconds(entry);
+  if (secs === null || secs <= 0) return null;
+  return secs;
+}
+function auditDaysAndWeeks(entries, opts, add) {
+  var byDay = new Map();
+  var byWeek = new Map();
+  entries.forEach(function (entry) {
+    var secs = validSeconds(entry);
+    if (secs === null || entry.start === null) return;
+    var dayKey = JSON.stringify([entry.user,
+                                 entry.start.days]);
+    if (!byDay.has(dayKey)) {
+      byDay.set(dayKey, { user: entry.user,
+                          day: entry.start, group: [] });
+    }
+    byDay.get(dayKey).group.push(entry);
+    var iso = isoCalendar(entry.start);
+    var weekKey = JSON.stringify([entry.user, iso[0], iso[1]]);
+    if (!byWeek.has(weekKey)) {
+      byWeek.set(weekKey, { user: entry.user, year: iso[0],
+                            week: iso[1], total: 0 });
+    }
+    byWeek.get(weekKey).total += secs;
+  });
+  Array.from(byDay.values()).sort(function (a, b) {
+    var c = cmpPyStr(a.user, b.user);
+    return c !== 0 ? c : a.day.days - b.day.days;
+  }).forEach(function (bucket) {
+    var group = bucket.group.slice().sort(function (a, b) {
+      if (a.start.secs !== b.start.secs)
+        return a.start.secs - b.start.secs;
+      return a.row - b.row;
+    });
+    var total = group.reduce(function (sum, e) {
+      return sum + validSeconds(e);
+    }, 0);
+    var dayText = isoDay(bucket.day);
+    if (total / 3600.0 > opts.daily_capacity) {
+      add("warning", "daily-total-high",
+          (bucket.user || "(no user)") + " logged " +
+          formatFixedPy(total / 3600.0, 2) + " hours on " +
+          dayText + ", over the " +
+          pyG(opts.daily_capacity) +
+          " hour daily capacity", null, bucket.user);
+    }
+    if (total >= 6 * 3600) {
+      var longestGap = 0.0;
+      var furthestEnd = null;
+      group.forEach(function (entry) {
+        if (entry.end === null) return;
+        if (furthestEnd !== null) {
+          var gap = entry.start.secs - furthestEnd.secs;
+          longestGap = Math.max(longestGap, gap);
+        }
+        if (furthestEnd === null ||
+            entry.end.secs > furthestEnd.secs) {
+          furthestEnd = entry.end;
+        }
+      });
+      if (longestGap < opts.break_minutes * 60) {
+        add("warning", "no-break-day",
+            (bucket.user || "(no user)") + " logged " +
+            formatFixedPy(total / 3600.0, 2) + " hours on " +
+            dayText + " with no gap of " +
+            pyG(opts.break_minutes) +
+            " minutes or more, so no break is recorded",
+            null, bucket.user);
+      }
+    }
+  });
+  Array.from(byWeek.values()).sort(function (a, b) {
+    var c = cmpPyStr(a.user, b.user);
+    if (c !== 0) return c;
+    if (a.year !== b.year) return a.year - b.year;
+    return a.week - b.week;
+  }).forEach(function (bucket) {
+    if (bucket.total / 3600.0 > opts.weekly_capacity) {
+      add("warning", "weekly-over-capacity",
+          (bucket.user || "(no user)") + " logged " +
+          formatFixedPy(bucket.total / 3600.0, 2) +
+          " hours in ISO week " + padYear(bucket.year) +
+          "-W" + pad2(bucket.week) + ", over the " +
+          pyG(opts.weekly_capacity) +
+          " hour weekly capacity", null, bucket.user);
+    }
+  });
+}
+function auditPeople(entries, opts, add) {
+  var byUser = new Map();
+  entries.forEach(function (entry) {
+    if (entry.user) {
+      if (!byUser.has(entry.user)) byUser.set(entry.user, []);
+      byUser.get(entry.user).push(entry);
+    }
+  });
+  Array.from(byUser.keys()).sort(cmpPyStr)
+    .forEach(function (user) {
+      var group = byUser.get(user);
+      var emails = new Set(group.filter(function (e) {
+        return e.email;
+      }).map(function (e) { return e.email.toLowerCase(); }));
+      if (emails.size > 1) {
+        add("warning", "user-multiple-emails",
+            user + " appears with " + emails.size +
+            " email addresses (" +
+            Array.from(emails).sort(cmpPyStr).join(", ") +
+            "), so two accounts may be merged or split",
+            null, user);
+      }
+      var total = group.reduce(function (sum, e) {
+        return sum + (validSeconds(e) || 0);
+      }, 0);
+      var billable = group.reduce(function (sum, e) {
+        return sum + (e.billable === true
+          ? (validSeconds(e) || 0) : 0);
+      }, 0);
+      var hasBillableColumn = group.some(function (e) {
+        return e.present.has("billable");
+      });
+      if (hasBillableColumn && total >= 20 * 3600) {
+        var share = total
+          ? decDiv(decParse(pyFloatRepr(billable)),
+                   decParse(pyFloatRepr(total)))
+          : DEC_ZERO;
+        if (decCmp(share, opts.min_billable_share) < 0) {
+          add("warning", "low-billable-share",
+              user + " is " +
+              formatFixedPy(decToFloat(share) * 100, 1) +
+              "% billable over " +
+              formatFixedPy(total / 3600.0, 2) +
+              " hours, under the " +
+              formatFixedPy(
+                decToFloat(opts.min_billable_share) * 100,
+                0) + "% floor", null, user);
+        }
+      }
+      var durations = group.map(validSeconds)
+        .filter(function (d) { return d; });
+      if (durations.length >= 8) {
+        var rounded = durations.filter(function (d) {
+          return d % 1800 === 0;
+        }).length;
+        if (rounded / durations.length >= 0.8) {
+          add("warning", "suspicious-rounding",
+              rounded + " of " + durations.length +
+              " entries for " + user +
+              " are exact half hour multiples, which " +
+              "reads as time written from memory, not timed",
+              null, user);
+        }
+      }
+      var daySet = new Set(group.filter(function (e) {
+        return e.start !== null;
+      }).map(function (e) { return e.start.days; }));
+      var days = Array.from(daySet).sort(function (a, b) {
+        return a - b;
+      });
+      var streakStart = null, previous = null, streak = 0;
+      days.concat([null]).forEach(function (day) {
+        if (day !== null && previous !== null &&
+            day - previous === 1) {
+          streak += 1;
+        } else {
+          if (streak >= 7) {
+            var ymd = civilFromDays(streakStart);
+            add("warning", "long-streak",
+                user + " logged time " + streak +
+                " days in a row from " +
+                isoDay(makeDateTime(ymd[0], ymd[1], ymd[2])) +
+                " with no day off", null, user);
+          }
+          streak = 1;
+          streakStart = day;
+        }
+        previous = day;
+      });
+    });
+}
+function auditProjects(entries, add) {
+  var clientsByProject = new Map();
+  entries.forEach(function (entry) {
+    if (entry.project && entry.client) {
+      if (!clientsByProject.has(entry.project))
+        clientsByProject.set(entry.project, new Set());
+      clientsByProject.get(entry.project).add(entry.client);
+    }
+  });
+  Array.from(clientsByProject.keys()).sort(cmpPyStr)
+    .forEach(function (project) {
+      var clients = clientsByProject.get(project);
+      if (clients.size > 1) {
+        add("warning", "project-multiple-clients",
+            "project " + project + " is logged under " +
+            clients.size + " clients (" +
+            Array.from(clients).sort(cmpPyStr).join(", ") +
+            "), so one of them is wrong or the project " +
+            "name is shared", null, "", project);
+      }
+    });
+}
+function riskLevel(score) {
+  if (score >= 20) return "HIGH";
+  if (score >= 10) return "MEDIUM";
+  if (score > 0) return "LOW";
+  return "OK";
+}
+function round1(value) {
+  return PyFloat(parseFloat(formatFixedPy(value, 1)));
+}
+function groupSummary(entries, findings, keyName, keyFn) {
+  var groups = new Map();
+  entries.forEach(function (entry) {
+    var key = keyFn(entry);
+    if (!key) return;
+    if (!groups.has(key)) {
+      var bucket = { entries: 0, seconds: 0.0,
+                     billable_seconds: 0.0,
+                     amount: DEC_ZERO, errors: 0,
+                     warnings: 0 };
+      bucket[keyName] = key;
+      groups.set(key, bucket);
+    }
+    var b = groups.get(key);
+    b.entries += 1;
+    var secs = validSeconds(entry);
+    if (secs) {
+      b.seconds += secs;
+      if (entry.billable === true)
+        b.billable_seconds += secs;
+    }
+    if (entry.amount !== null)
+      b.amount = decAdd(b.amount, entry.amount);
+  });
+  findings.forEach(function (finding) {
+    var key = finding[keyName] || "";
+    if (key && groups.has(key)) {
+      if (finding.severity === "error")
+        groups.get(key).errors += 1;
+      else groups.get(key).warnings += 1;
+    }
+  });
+  var result = Array.from(groups.values()).map(
+    function (bucket) {
+      var score = bucket.errors * 10 + bucket.warnings * 2;
+      var share = null;
+      if (bucket.seconds > 0) {
+        share = round1(bucket.billable_seconds /
+                       bucket.seconds * 100);
+      }
+      var item = new Map();
+      item.set(keyName, bucket[keyName]);
+      item.set("entries", bucket.entries);
+      item.set("hours", hoursText(bucket.seconds));
+      item.set("seconds", roundHalfEvenInt(bucket.seconds));
+      item.set("billable_hours",
+               hoursText(bucket.billable_seconds));
+      item.set("billable_share_percent", share);
+      item.set("amount", moneyText(bucket.amount));
+      item.set("errors", bucket.errors);
+      item.set("warnings", bucket.warnings);
+      item.set("score", score);
+      item.set("risk", riskLevel(score));
+      return item;
+    });
+  result.sort(function (a, b) {
+    if (a.get("score") !== b.get("score"))
+      return b.get("score") - a.get("score");
+    if (a.get("seconds") !== b.get("seconds"))
+      return b.get("seconds") - a.get("seconds");
+    return cmpPyStr(a.get(keyName), b.get(keyName));
+  });
+  return result;
+}
+function summarize(entries, findings) {
+  var errors = findings.filter(function (f) {
+    return f.severity === "error";
+  });
+  var warnings = findings.filter(function (f) {
+    return f.severity === "warning";
+  });
+  var totalSeconds = entries.reduce(function (sum, e) {
+    return sum + (validSeconds(e) || 0);
+  }, 0);
+  var billableSeconds = entries.reduce(function (sum, e) {
+    return sum + (e.billable === true
+      ? (validSeconds(e) || 0) : 0);
+  }, 0);
+  var nonbillableSeconds = entries.reduce(function (sum, e) {
+    return sum + (e.billable === false
+      ? (validSeconds(e) || 0) : 0);
+  }, 0);
+  var amountTotal = DEC_ZERO;
+  entries.forEach(function (e) {
+    if (e.amount !== null)
+      amountTotal = decAdd(amountTotal, e.amount);
+  });
+  var starts = entries.filter(function (e) {
+    return e.start !== null;
+  }).map(function (e) { return e.start; });
+  var ends = entries.filter(function (e) {
+    return e.end !== null;
+  }).map(function (e) { return e.end; });
+  var denom = Math.max(entries.length, 1);
+  var health = Math.max(0, 100 - Math.floor(
+    (100 * errors.length + 20 * warnings.length) / denom));
+  var byCodeCounts = new Map();
+  findings.forEach(function (f) {
+    byCodeCounts.set(f.code,
+                     (byCodeCounts.get(f.code) || 0) + 1);
+  });
+  var byCode = new Map();
+  Array.from(byCodeCounts.keys()).sort(cmpPyStr)
+    .forEach(function (code) {
+      byCode.set(code, byCodeCounts.get(code));
+    });
+  var weeklyMap = new Map();
+  entries.forEach(function (entry) {
+    var secs = validSeconds(entry);
+    if (secs && entry.start !== null && entry.user) {
+      var iso = isoCalendar(entry.start);
+      var key = JSON.stringify([entry.user, iso[0], iso[1]]);
+      if (!weeklyMap.has(key)) {
+        weeklyMap.set(key, { user: entry.user,
+                             iso_year: iso[0],
+                             iso_week: iso[1], seconds: 0 });
+      }
+      weeklyMap.get(key).seconds += secs;
+    }
+  });
+  var weeklyRows = Array.from(weeklyMap.values()).map(
+    function (row) {
+      var item = new Map();
+      item.set("user", row.user);
+      item.set("iso_year", row.iso_year);
+      item.set("iso_week", row.iso_week);
+      item.set("hours", hoursText(row.seconds));
+      item.set("seconds", roundHalfEvenInt(row.seconds));
+      return item;
+    });
+  weeklyRows.sort(function (a, b) {
+    if (a.get("seconds") !== b.get("seconds"))
+      return b.get("seconds") - a.get("seconds");
+    var c = cmpPyStr(a.get("user"), b.get("user"));
+    if (c !== 0) return c;
+    if (a.get("iso_year") !== b.get("iso_year"))
+      return a.get("iso_year") - b.get("iso_year");
+    return a.get("iso_week") - b.get("iso_week");
+  });
+  function distinctCount(fn) {
+    var seen = new Set();
+    entries.forEach(function (e) {
+      var v = fn(e);
+      if (v) seen.add(v);
+    });
+    return seen.size;
+  }
+  var summary = new Map();
+  summary.set("rows", entries.length);
+  summary.set("users", distinctCount(function (e) {
+    return e.user;
+  }));
+  summary.set("projects", distinctCount(function (e) {
+    return e.project;
+  }));
+  summary.set("clients", distinctCount(function (e) {
+    return e.client;
+  }));
+  summary.set("findings", findings.length);
+  summary.set("errors", errors.length);
+  summary.set("warnings", warnings.length);
+  summary.set("health_score", health);
+  summary.set("total_hours", hoursText(totalSeconds));
+  summary.set("total_seconds",
+              roundHalfEvenInt(totalSeconds));
+  summary.set("billable_hours", hoursText(billableSeconds));
+  summary.set("nonbillable_hours",
+              hoursText(nonbillableSeconds));
+  summary.set("billable_share_percent", totalSeconds > 0
+    ? round1(billableSeconds / totalSeconds * 100) : null);
+  summary.set("amount_total", moneyText(amountTotal));
+  var minStart = starts.length ? starts.reduce(
+    function (a, b) { return b.secs < a.secs ? b : a; }) : null;
+  var maxEndOrStart = null;
+  var pool = ends.length ? ends : starts;
+  if (pool.length) {
+    maxEndOrStart = pool.reduce(function (a, b) {
+      return b.secs > a.secs ? b : a;
+    });
+  }
+  summary.set("date_from",
+              starts.length ? isoDay(minStart) : null);
+  summary.set("date_to",
+              starts.length ? isoDay(maxEndOrStart) : null);
+  summary.set("by_code", byCode);
+  summary.set("per_user", groupSummary(
+    entries, findings, "user", function (e) { return e.user; }));
+  summary.set("per_project", groupSummary(
+    entries, findings, "project",
+    function (e) { return e.project; }));
+  summary.set("per_client", groupSummary(
+    entries, findings, "client",
+    function (e) { return e.client; }));
+  summary.set("weekly", weeklyRows);
+  return summary;
+}
+function shareValue(share) {
+  if (share === null || share === undefined) return null;
+  return share.__pyFloat !== undefined ? share.__pyFloat
+                                       : share;
+}
+function renderGroupTable(lines, title, keyName, items) {
+  if (!items.length) return;
+  lines.push("");
+  lines.push(title);
+  lines.push(padRightCp(keyName, 24) + " " +
+    padLeftCp("entries", 7) + " " + padLeftCp("hours", 8) +
+    " " + padLeftCp("bill %", 8) + " " +
+    padLeftCp("amount", 10) + " " + padLeftCp("errors", 6) +
+    " " + padLeftCp("warnings", 8) + " " +
+    padLeftCp("score", 5) + " risk");
+  items.forEach(function (item) {
+    var share = shareValue(item.get("billable_share_percent"));
+    lines.push(
+      padRightCp(cpSlice(item.get(keyName), 24), 24) + " " +
+      padLeftCp(String(item.get("entries")), 7) + " " +
+      padLeftCp(item.get("hours"), 8) + " " +
+      padLeftCp(share !== null
+        ? formatFixedPy(share, 1) : "-", 8) + " " +
+      padLeftCp(item.get("amount"), 10) + " " +
+      padLeftCp(String(item.get("errors")), 6) + " " +
+      padLeftCp(String(item.get("warnings")), 8) + " " +
+      padLeftCp(String(item.get("score")), 5) + " " +
+      item.get("risk"));
+  });
+}
+function renderText(summary, findings, opts, asOf) {
+  var lines = [];
+  lines.push("toggl-timesheet-doctor " + VERSION);
+  lines.push("Rows: " + summary.get("rows") + "  Users: " +
+    summary.get("users") + "  Projects: " +
+    summary.get("projects") + "  Clients: " +
+    summary.get("clients"));
+  lines.push("Audit date: " + isoDay(asOf) +
+    "  Work hours: " + pad2(opts.work_start) + ":00 to " +
+    pad2(opts.work_end) + ":00  Weekly capacity: " +
+    pyG(opts.weekly_capacity) + " h");
+  lines.push("Health score: " + summary.get("health_score") +
+             "/100");
+  lines.push("Errors: " + summary.get("errors") +
+             "  Warnings: " + summary.get("warnings"));
+  var share = shareValue(
+    summary.get("billable_share_percent"));
+  lines.push("Hours: " + summary.get("total_hours") +
+    "  Billable: " + summary.get("billable_hours") + " (" +
+    (share !== null ? formatFixedPy(share, 1) + "%" : "-") +
+    ")  Non-billable: " + summary.get("nonbillable_hours") +
+    "  Amount: " + summary.get("amount_total"));
+  if (summary.get("date_from")) {
+    lines.push("Dates: " + summary.get("date_from") +
+               " to " + summary.get("date_to"));
+  }
+  renderGroupTable(lines, "Per-user table (riskiest first):",
+                   "user", summary.get("per_user"));
+  renderGroupTable(lines,
+                   "Per-project table (riskiest first):",
+                   "project", summary.get("per_project"));
+  renderGroupTable(lines,
+                   "Per-client table (riskiest first):",
+                   "client", summary.get("per_client"));
+  var weekly = summary.get("weekly");
+  if (weekly.length) {
+    lines.push("");
+    lines.push("Weekly totals (busiest first):");
+    weekly.slice(0, 10).forEach(function (item) {
+      lines.push("  " +
+        padRightCp(cpSlice(item.get("user"), 24), 24) + " " +
+        padYear(item.get("iso_year")) + "-W" +
+        pad2(item.get("iso_week")) + "  " +
+        padLeftCp(item.get("hours"), 8) + " h");
+    });
+    if (weekly.length > 10) {
+      lines.push("  ... and " + (weekly.length - 10) +
+                 " more user-weeks");
+    }
+  }
+  if (findings.length) {
+    lines.push("");
+    lines.push("Findings by code:");
+    var byCode = summary.get("by_code");
+    Array.from(byCode.entries()).sort(function (a, b) {
+      if (a[1] !== b[1]) return b[1] - a[1];
+      return cmpPyStr(a[0], b[0]);
+    }).forEach(function (pair) {
+      lines.push("  " + padRightCp(pair[0], 28) + " " +
+                 pair[1]);
+    });
+    var grouped = new Map();
+    findings.forEach(function (finding) {
+      if (!grouped.has(finding.code))
+        grouped.set(finding.code, []);
+      grouped.get(finding.code).push(finding);
+    });
+    ["error", "warning"].forEach(function (severity) {
+      var codes = Array.from(grouped.keys()).filter(
+        function (code) {
+          return grouped.get(code)[0].severity === severity;
+        }).sort(cmpPyStr);
+      if (!codes.length) return;
+      lines.push("");
+      lines.push(severity.charAt(0).toUpperCase() +
+                 severity.slice(1) + "s:");
+      codes.forEach(function (code) {
+        var group = grouped.get(code);
+        lines.push("  " + code + " (" + group.length + "):");
+        var shown = opts.verbose
+          ? group : group.slice(0, opts.max_examples);
+        shown.forEach(function (finding) {
+          var where = finding.row
+            ? "row " + finding.row : "summary";
+          lines.push("    [" + where + "] " +
+                     finding.message);
+        });
+        if (group.length > shown.length) {
+          lines.push("    ... and " +
+            (group.length - shown.length) +
+            " more (use --verbose)");
+        }
+      });
+    });
+  } else {
+    lines.push("");
+    lines.push("No findings. The timesheet is clean.");
+  }
+  return lines.join("\n") + "\n";
+}
+function renderJson(summary, findings, asOf) {
+  var payload = new Map();
+  payload.set("tool", "toggl-timesheet-doctor");
+  payload.set("version", VERSION);
+  payload.set("as_of", isoDay(asOf));
+  payload.set("summary", summary);
+  payload.set("findings", findings.map(function (f) {
+    var item = new Map();
+    item.set("severity", f.severity);
+    item.set("code", f.code);
+    item.set("row", f.row);
+    item.set("user", f.user || null);
+    item.set("project", f.project || null);
+    item.set("client", f.client || null);
+    item.set("message", f.message);
+    return item;
+  }));
+  return pyJson(payload, 0) + "\n";
+}
+function csvField(value) {
+  var s = String(value);
+  if (/[",\r\n]/.test(s))
+    return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function renderCsv(findings) {
+  var lines = [["severity", "code", "row", "user",
+                "project", "client", "message"]
+               .join(",")];
+  findings.forEach(function (f) {
+    lines.push([f.severity, f.code,
+                f.row !== null && f.row !== undefined
+                  ? f.row : "",
+                f.user, f.project, f.client, f.message]
+               .map(csvField).join(","));
+  });
+  return lines.join("\n") + "\n";
+}
+function pickOption(options, names) {
+  for (var i = 0; i < names.length; i++) {
+    if (options[names[i]] !== undefined)
+      return options[names[i]];
+  }
+  return undefined;
+}
+var INT_WS_CLASS = "\\t\\n\\v\\f\\r \\x85\\u00a0\\u1680" +
+  "\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+var INT_STRIP_RE = new RegExp(
+  "^[" + INT_WS_CLASS + "]+|[" + INT_WS_CLASS + "]+$", "g");
+function parsePyInt(value) {
+  var t = foldDigits(String(value).replace(INT_STRIP_RE, ""));
+  if (!/^[+-]?\d(?:_?\d)*$/.test(t)) return null;
+  if (t.replace(/[^0-9]/g, "").length > 4300) return null;
+  return BigInt(t.replace(/_/g, ""));
+}
+function intOption(value, flag, defaultValue) {
+  if (value === undefined || value === null || value === "")
+    return defaultValue;
+  if (typeof value === "number" && Number.isInteger(value))
+    return value;
+  var n = parsePyInt(value);
+  if (n === null) {
+    throw new Error("argument " + flag +
+                    ": invalid int value: " +
+                    pyRepr(String(value)));
+  }
+  return n > 1000000000n ? 1000000000
+    : (n < -1000000000n ? -1000000000 : Number(n));
+}
+function floatOption(value, flag, defaultValue) {
+  if (value === undefined || value === null || value === "")
+    return defaultValue;
+  if (typeof value === "number") return value;
+  var n = pyFloat(String(value));
+  if (n === null) {
+    throw new Error("argument " + flag +
+                    ": invalid float value: " +
+                    pyRepr(String(value)));
+  }
+  return n;
+}
+function decimalOption(value, flag, defaultText) {
+  if (value === undefined || value === null || value === "")
+    return decParse(defaultText);
+  var parsed = decParse(String(value));
+  if (parsed === null) {
+    throw new Error("argument " + flag +
+                    ": " + pyRepr(String(value)) +
+                    " is not a number");
+  }
+  return parsed;
+}
+function buildRun(inputText, options) {
+  var format = options.format || "text";
+  if (["text", "json", "csv"].indexOf(format) < 0) {
+    throw new Error("argument --format: invalid choice: " +
+      pyRepr(String(format)) +
+      " (choose from 'text', 'json', 'csv')");
+  }
+  if (options.json) format = "json";
+  var failOn = pickOption(options, ["failOn", "fail_on"]);
+  if (failOn !== undefined && failOn !== null &&
+      failOn !== "" &&
+      ["error", "warning", "never"].indexOf(failOn) < 0) {
+    throw new Error("argument --fail-on: invalid choice: " +
+      pyRepr(String(failOn)) +
+      " (choose from 'error', 'warning', 'never')");
+  }
+  var opts = {
+    max_entry_hours: floatOption(
+      pickOption(options, ["maxEntryHours",
+                           "max_entry_hours"]),
+      "--max-entry-hours", 12.0),
+    forgotten_hours: floatOption(
+      pickOption(options, ["forgottenHours",
+                           "forgotten_hours"]),
+      "--forgotten-hours", 24.0),
+    min_entry_minutes: floatOption(
+      pickOption(options, ["minEntryMinutes",
+                           "min_entry_minutes"]),
+      "--min-entry-minutes", 2.0),
+    work_start: intOption(
+      pickOption(options, ["workStart", "work_start"]),
+      "--work-start", 7),
+    work_end: intOption(
+      pickOption(options, ["workEnd", "work_end"]),
+      "--work-end", 20),
+    allow_weekends: !!pickOption(
+      options, ["allowWeekends", "allow_weekends"]),
+    daily_capacity: floatOption(
+      pickOption(options, ["dailyCapacity",
+                           "daily_capacity"]),
+      "--daily-capacity", 12.0),
+    weekly_capacity: floatOption(
+      pickOption(options, ["weeklyCapacity",
+                           "weekly_capacity"]),
+      "--weekly-capacity", 45.0),
+    min_billable_share: decimalOption(
+      pickOption(options, ["minBillableShare",
+                           "min_billable_share"]),
+      "--min-billable-share", "0.5"),
+    amount_tolerance: decimalOption(
+      pickOption(options, ["amountTolerance",
+                           "amount_tolerance"]),
+      "--amount-tolerance", "0.05"),
+    duration_tolerance_minutes: floatOption(
+      pickOption(options, ["durationToleranceMinutes",
+                           "duration_tolerance_minutes"]),
+      "--duration-tolerance-minutes", 2.0),
+    break_minutes: floatOption(
+      pickOption(options, ["breakMinutes", "break_minutes"]),
+      "--break-minutes", 30.0),
+    verbose: !!options.verbose,
+    max_examples: intOption(
+      pickOption(options, ["maxExamples", "max_examples"]),
+      "--max-examples", 5)
+  };
+  var problems = [];
+  if (opts.max_entry_hours <= 0)
+    problems.push("--max-entry-hours must be over 0");
+  if (opts.forgotten_hours <= 0)
+    problems.push("--forgotten-hours must be over 0");
+  if (opts.forgotten_hours < opts.max_entry_hours)
+    problems.push("--forgotten-hours must be at least " +
+                  "--max-entry-hours");
+  if (opts.min_entry_minutes < 0)
+    problems.push("--min-entry-minutes must be at least 0");
+  if (!(opts.work_start >= 0 && opts.work_start <= 23))
+    problems.push("--work-start must be 0 to 23");
+  if (!(opts.work_end >= 1 && opts.work_end <= 24))
+    problems.push("--work-end must be 1 to 24");
+  if (opts.work_end <= opts.work_start)
+    problems.push("--work-end must be after --work-start");
+  if (opts.daily_capacity <= 0)
+    problems.push("--daily-capacity must be over 0");
+  if (opts.weekly_capacity <= 0)
+    problems.push("--weekly-capacity must be over 0");
+  if (decCmp(opts.min_billable_share, DEC_ZERO) < 0 ||
+      decCmp(opts.min_billable_share, decParse("1")) > 0)
+    problems.push("--min-billable-share must be between " +
+                  "0 and 1");
+  if (decCmp(opts.amount_tolerance, DEC_ZERO) < 0)
+    problems.push("--amount-tolerance must be at least 0");
+  if (opts.duration_tolerance_minutes < 0)
+    problems.push("--duration-tolerance-minutes must be " +
+                  "at least 0");
+  if (opts.break_minutes < 0)
+    problems.push("--break-minutes must be at least 0");
+  if (opts.max_examples < 0)
+    problems.push("--max-examples must be at least 0");
+  if (problems.length)
+    throw UsageError(problems.join("\n"));
+  var asOfRaw = pickOption(options, ["asOf", "as_of"]);
+  var asOf;
+  if (asOfRaw === undefined || asOfRaw === null ||
+      asOfRaw === "") {
+    var now = new Date();
+    asOf = makeDateTime(now.getFullYear(), now.getMonth() + 1,
+                        now.getDate());
+  } else {
+    asOf = parseDate(String(asOfRaw));
+    if (asOf === null) {
+      throw UsageError("--as-of " + pyRepr(String(asOfRaw)) +
+                       " is not a readable date");
+    }
+  }
+  var parsed = parseEntries(inputText);
+  var findings = parsed.findings.concat(
+    audit(parsed.entries, asOf, opts));
+  var summary = summarize(parsed.entries, findings);
+  return { format: format, findings: findings,
+           summary: summary, opts: opts, asOf: asOf };
+}
+// window.runTool(inputText, options): inputText is the Toggl
+// Track detailed report CSV. Options mirror the CLI flags:
+// format ("text", "json" or "csv"), json, check, strict,
+// failOn, maxEntryHours, forgottenHours, minEntryMinutes,
+// workStart, workEnd, allowWeekends, dailyCapacity,
+// weeklyCapacity, minBillableShare, amountTolerance,
+// durationToleranceMinutes, breakMinutes, asOf, verbose and
+// maxExamples. Snake case spellings of the option names are
+// accepted too. check, strict and failOn only set the CLI
+// exit code, so they never change the printed report. Fatal
+// errors return a string starting with "ERROR: ".
+window.runTool = function (inputText, options) {
+  options = options || {};
+  try {
+    var run = buildRun(inputText, options);
+    if (run.format === "json")
+      return renderJson(run.summary, run.findings, run.asOf);
+    if (run.format === "csv") return renderCsv(run.findings);
+    return renderText(run.summary, run.findings, run.opts,
+                      run.asOf);
+  } catch (e) {
+    return "ERROR: " + e.message + "\n";
+  }
+};
+
+</script>
+<script>
+var SAMPLE = "User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags,Amount (USD),Rate (USD)\nAlice Baker,alice@example.com,Acme,Website Redesign,Build,Homepage hero section build,Yes,2026-12-14,09:00:00,2026-12-14,12:00:00,03:00:00,dev,300.00,100.00\nAlice Baker,alice@example.com,Acme,Website Redesign,Build,Checkout form validation fix,Yes,2026-12-14,11:00:00,2026-12-14,13:00:00,02:00:00,dev,200.00,100.00\nAlice Baker,alice@example.com,Acme,Website Redesign,Build,Homepage hero section build,Yes,2026-12-14,09:00:00,2026-12-14,12:00:00,03:00:00,dev,300.00,100.00\nBob Chen,bob@example.com,Globex,Mobile App,Build,Push notification permission flow,No,2026-12-14,09:00:00,2026-12-14,09:00:00,00:00:00,dev,0.00,80.00\nCarol Diaz,carol@example.com,Initech,Support Retainer,Support,Password reset queue cleared,No,2026-12-15,10:00:00,2026-12-15,09:00:00,,support,0.00,90.00\nDan Evans,dan@example.com,Umbrella,Data Migration,Build,Customer records import mapping,Yes,2026-12-15,09:00:00,2026-12-15,17:00:00,05:00:00,dev,800.00,100.00\nEve Foster,eve@example.com,Stark,Brand Refresh,Design,Logo concepts second round,Yes,2026-12-16,09:00:00,2026-12-17,10:00:00,25:00:00,design,2500.00,100.00\nFrank Green,frank@example.com,Wayne,Security Audit,Review,Access log review for admins,Yes,2026-12-25,09:00:00,2026-12-25,11:00:00,02:00:00,audit,200.00,100.00\nGrace Hall,grace@example.com,Globex,Website Redesign,Build,Product page template rebuild,Yes,2026-12-14,09:00:00,2026-12-14,12:00:00,03:00:00,dev,250.00,100.00\n,,Acme,Website Redesign,Build,Footer navigation rebuild,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,dev,200.00,100.00\nIvan Jones,ivan@example.com,Hooli,Search Tuning,Build,Ranking tweak smoke check,Yes,,,2026-12-14,11:00:00,02:00:00,dev,200.00,100.00\nJudy King,judy@example.com,Initech,Onboarding,Design,Welcome email sequence draft,Yes,not-a-date,09:00:00,2026-12-14,11:00:00,02:00:00,design,200.00,100.00\nKarl Lopez,karl@example.com,Umbrella,Reporting,Build,Weekly sales report automation,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,abc,dev,200.00,100.00\nMallory Nash,mallory@example.com,Stark,Brand Refresh,Design,Icon set for marketing pages,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,design,lots,100.00\nAlice Baker,alice@example.com,Acme,Website Redesign,Build,Weekend launch checklist fixes,Yes,2026-12-19,10:00:00,2026-12-19,12:00:00,02:00:00,dev,200.00,100.00\nBob Chen,bob.chen@example.com,Globex,Mobile App,Build,Early deploy window checks,Yes,2026-12-14,05:00:00,2026-12-14,07:00:00,02:00:00,dev,160.00,80.00\nCarol Diaz,carol@example.com,Initech,,Support,Inbox triage for support queue,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,support,180.00,90.00\nDan Evans,dan@example.com,Umbrella,Data Migration,Build,work,Yes,2026-12-16,09:00:00,2026-12-16,11:00:00,02:00:00,dev,200.00,100.00\nEve Foster,eve@example.com,Stark,Brand Refresh,Design,Colour palette exploration,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,,200.00,100.00\nFrank Green,frank@example.com,Wayne,Security Audit,Review,Admin permissions audit pass,Yes,2026-12-14,09:00:00,2026-12-14,10:00:00,01:00:00,audit,,\nGrace Hall,grace@example.com,Cyberdyne,Support Retainer,Support,Internal training session prep,No,2026-12-15,09:00:00,2026-12-15,10:00:00,01:00:00,training,50.00,50.00\nHeidi Irving,heidi@example.com,Aperture,Release Ops,Deploy,Night release monitoring shift,Yes,2026-12-14,22:00:00,2026-12-15,01:00:00,03:00:00,ops,300.00,100.00\nIvan Jones,ivan@example.com,Hooli,Search Tuning,Build,Search synonym list update,Yes,2026-12-14,09:00:00,2026-12-14,09:01:00,00:01:00,dev,1.67,100.00\nJudy King,judy@example.com,Initech,Onboarding,Design,Onboarding flow wireframes,Yes,2026-12-14,08:00:00,2026-12-14,21:00:00,13:00:00,design,1300.00,100.00\nKarl Lopez,karl@example.com,Umbrella,Reporting,Build,Dashboard chart fixes,No,2026-12-18,09:00:00,,,,dev,,\nMallory Nash,mallory@example.com,Stark,Brand Refresh,Design,Landing page illustration draft,No,2026-12-21,09:00:00,,,,design,,\nLeo Park,, ,Onboarding,Design,,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,design,200.00,100.00\nMia Reed,mia@example.com,Hooli,Search Tuning,Build,Typo corrections in help centre,No,2026-12-14,09:00:00,,,-01:00:00,dev,0.00,100.00\nNoah Scott,noah@example.com,Acme,Website Redesign,Review,Accessibility audit of checkout,Yes,2026-12-14,09:00:00,2026-12-14,10:00:00,01:00:00,audit,300.00,300.00\nOlivia Tran,olivia@example.com,Acme,Billing Portal,Build,Invoice PDF layout fixes,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,dev,180.00,90.00\nPete Walsh,pete@example.com,Globex,Data Pipeline,Build,ETL job retry handling,Yes,2026-12-14,09:00:00,2026-12-14,11:00:00,02:00:00,dev,180.00,90.00\nQuinn Adams,quinn@example.com,Initech,Help Centre,Write,Password policy article update,Yes,2026-12-15,09:00:00,2026-12-15,11:00:00,02:00:00,writing,180.00,90.00\nRosa Lima,rosa@example.com,Umbrella,CRM Cleanup,Build,Duplicate contact merge rules,Yes,2026-12-15,09:00:00,2026-12-15,11:00:00,02:00:00,dev,180.00,90.00\nSam Ortiz,sam@example.com,Stark,Ad Campaigns,Design,Banner sizes for winter campaign,Yes,2026-12-16,09:00:00,2026-12-16,11:00:00,02:00:00,design,180.00,90.00\nTina Brooks,tina@example.com,Wayne,Security Audit,Review,Two factor rollout support,Yes,2026-12-16,09:00:00,2026-12-16,11:00:00,02:00:00,audit,180.00,90.00\nUmar Farouk,umar@example.com,Cyberdyne,Support Retainer,Support,Escalated ticket investigation,Yes,2026-12-17,09:00:00,2026-12-17,11:00:00,02:00:00,support,180.00,90.00\nVera Novak,vera@example.com,Aperture,Release Ops,Deploy,Staging environment refresh,Yes,2026-12-17,09:00:00,2026-12-17,11:00:00,02:00:00,ops,180.00,90.00\nWill Grant,will@example.com,Hooli,Search Tuning,Build,Facet filter performance pass,Yes,2026-12-18,09:00:00,2026-12-18,11:00:00,02:00:00,dev,180.00,90.00\nXena Cole,xena@example.com,Acme,Billing Portal,Test,Payment retry test cases,Yes,2026-12-18,09:00:00,2026-12-18,11:00:00,02:00:00,qa,180.00,90.00\nBroken Row,broken@example.com,Acme,Website Redesign\n";
+var inputEl = document.getElementById("input");
+var outEl = document.getElementById("out");
+var formatEl = document.getElementById("opt-format");
+var asOfEl = document.getElementById("opt-as-of");
+var maxEntryHoursEl = document.getElementById("opt-max-entry-hours");
+var forgottenHoursEl = document.getElementById("opt-forgotten-hours");
+var minEntryMinutesEl = document.getElementById("opt-min-entry-minutes");
+var workStartEl = document.getElementById("opt-work-start");
+var workEndEl = document.getElementById("opt-work-end");
+var dailyCapacityEl = document.getElementById("opt-daily-capacity");
+var weeklyCapacityEl = document.getElementById("opt-weekly-capacity");
+var minBillableShareEl = document.getElementById("opt-min-billable-share");
+var amountToleranceEl = document.getElementById("opt-amount-tolerance");
+var durationToleranceMinutesEl = document.getElementById("opt-duration-tolerance-minutes");
+var breakMinutesEl = document.getElementById("opt-break-minutes");
+var failOnEl = document.getElementById("opt-fail-on");
+var maxEl = document.getElementById("opt-max");
+var jsonEl = document.getElementById("opt-json");
+var checkEl = document.getElementById("opt-check");
+var strictEl = document.getElementById("opt-strict");
+var allowWeekendsEl = document.getElementById("opt-allow-weekends");
+var verboseEl = document.getElementById("opt-verbose");
+var lastReport = "";
+document.getElementById("file").addEventListener("change", function (ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    inputEl.value = String(reader.result || "");
+  };
+  reader.readAsText(f);
+});
+function currentOptions() {
+  return {
+    format: formatEl.value,
+    asOf: asOfEl.value === "" ? undefined : asOfEl.value,
+    maxEntryHours: maxEntryHoursEl.value,
+    forgottenHours: forgottenHoursEl.value,
+    minEntryMinutes: minEntryMinutesEl.value,
+    workStart: workStartEl.value,
+    workEnd: workEndEl.value,
+    dailyCapacity: dailyCapacityEl.value,
+    weeklyCapacity: weeklyCapacityEl.value,
+    minBillableShare: minBillableShareEl.value,
+    amountTolerance: amountToleranceEl.value,
+    durationToleranceMinutes: durationToleranceMinutesEl.value,
+    breakMinutes: breakMinutesEl.value,
+    failOn: failOnEl.value,
+    maxExamples: maxEl.value,
+    json: jsonEl.checked,
+    check: checkEl.checked,
+    strict: strictEl.checked,
+    allowWeekends: allowWeekendsEl.checked,
+    verbose: verboseEl.checked
+  };
+}
+function runNow() {
+  try {
+    lastReport = window.runTool(inputEl.value, currentOptions());
+    outEl.textContent = lastReport;
+  } catch (e) {
+    lastReport = "ERROR: " + e.message + "\n";
+    outEl.textContent = lastReport;
+  }
+}
+function loadSample() {
+  inputEl.value = SAMPLE;
+  formatEl.value = "text";
+  asOfEl.value = "2026-12-21";
+  maxEntryHoursEl.value = "12";
+  forgottenHoursEl.value = "24";
+  minEntryMinutesEl.value = "2";
+  workStartEl.value = "7";
+  workEndEl.value = "20";
+  dailyCapacityEl.value = "12";
+  weeklyCapacityEl.value = "45";
+  minBillableShareEl.value = "0.5";
+  amountToleranceEl.value = "0.05";
+  durationToleranceMinutesEl.value = "2";
+  breakMinutesEl.value = "30";
+  failOnEl.value = "error";
+  maxEl.value = "5";
+  jsonEl.checked = false;
+  checkEl.checked = false;
+  strictEl.checked = false;
+  allowWeekendsEl.checked = false;
+  verboseEl.checked = false;
+}
+function downloadText(text, name) {
+  var blob = new Blob([text], { type: "text/plain" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+document.getElementById("sample").addEventListener("click", function () {
+  loadSample();
+  runNow();
+});
+document.getElementById("run").addEventListener("click", runNow);
+document.getElementById("download").addEventListener("click", function () {
+  var text = lastReport || outEl.textContent;
+  var isJson = jsonEl.checked || formatEl.value === "json";
+  downloadText(text, isJson
+    ? "toggl-timesheet-report.json"
+    : (formatEl.value === "csv" ? "toggl-timesheet-report.csv"
+                                : "toggl-timesheet-report.txt"));
+});
+loadSample();
+runNow();
+</script>
+</body>
+</html>
