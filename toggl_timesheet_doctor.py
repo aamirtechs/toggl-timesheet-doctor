@@ -170,6 +170,7 @@ def default_opts():
             DEFAULT_DURATION_TOLERANCE_MINUTES,
         "break_minutes": DEFAULT_BREAK_MINUTES,
         "allow_weekends": False,
+        "holidays": {},
         "max_examples": DEFAULT_MAX_EXAMPLES,
         "verbose": False,
     }
@@ -440,6 +441,31 @@ def parse_as_of(text):
         return date.today()
     parsed = parse_date(text)
     return parsed
+
+
+def load_holidays(path):
+    """Read a holiday calendar file (one ISO date per line, optional ,name)."""
+    holidays = {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            for lineno, raw in enumerate(handle, start=1):
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split(",", 1)
+                date_part = parts[0].strip()
+                name = parts[1].strip() if len(parts) > 1 else ""
+                try:
+                    day = date.fromisoformat(date_part)
+                except ValueError:
+                    raise ValueError(
+                        "holidays file %s line %d: %r is not a valid ISO date"
+                        % (path, lineno, date_part)
+                    )
+                holidays[day] = name
+    except OSError as exc:
+        raise ValueError("cannot read holidays file %s: %s" % (path, exc))
+    return holidays
 
 
 def money_text(value):
@@ -815,6 +841,15 @@ def audit(entries, as_of, opts):
                     "entry starts on a %s (%s)"
                     % (entry.start.strftime("%A"),
                        _label(entry)), entry)
+            holidays = opts.get("holidays") or {}
+            entry_day = entry.start.date()
+            if entry_day in holidays:
+                name = holidays[entry_day]
+                where = ("%s (%s)" % (entry_day.isoformat(), name)
+                         if name else entry_day.isoformat())
+                add("warning", "holiday-work",
+                    "entry starts on holiday %s (%s)"
+                    % (where, _label(entry)), entry)
             outside = entry.start.hour < opts["work_start"]
             if entry.end is not None and secs and secs > 0:
                 end_clock = entry.end
@@ -1485,6 +1520,10 @@ def build_parser():
         "--allow-weekends", action="store_true",
         help="do not warn about Saturday and Sunday work")
     parser.add_argument(
+        "--holidays", default=None,
+        help="file with one ISO date per line (optional "
+             ",name) to flag entries starting on holidays")
+    parser.add_argument(
         "--daily-capacity", type=float,
         default=DEFAULT_DAILY_CAPACITY,
         help="hours per user per day over which a warning "
@@ -1595,6 +1634,13 @@ def main(argv=None):
         print("error: --as-of %r is not a readable date"
               % args.as_of, file=sys.stderr)
         return 2
+    holidays = {}
+    if args.holidays is not None:
+        try:
+            holidays = load_holidays(args.holidays)
+        except ValueError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
     opts = default_opts()
     opts.update({
         "max_entry_hours": args.max_entry_hours,
@@ -1603,6 +1649,7 @@ def main(argv=None):
         "work_start": args.work_start,
         "work_end": args.work_end,
         "allow_weekends": args.allow_weekends,
+        "holidays": holidays,
         "daily_capacity": args.daily_capacity,
         "weekly_capacity": args.weekly_capacity,
         "min_billable_share": args.min_billable_share,
