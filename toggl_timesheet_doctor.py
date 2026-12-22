@@ -1399,7 +1399,119 @@ def render_text(summary, findings, opts, as_of):
     return "\n".join(lines) + "\n"
 
 
-def render_json(summary, findings, as_of):
+def _entry_snapshot(entry):
+    return {
+        "row": entry.row,
+        "user": entry.user,
+        "start": entry.start.isoformat(sep=" ")
+        if entry.start is not None else None,
+        "project": entry.project,
+        "description": entry.description,
+        "duration_seconds": (
+            int(round(entry.seconds))
+            if entry.seconds is not None else None),
+        "billable": entry.billable,
+    }
+
+
+def diff_entries(old_entries, new_entries):
+    """Compare old and new exports keyed by (user, start, project, description)."""
+    def _key(entry):
+        return (
+            entry.user.strip().lower(),
+            entry.start,
+            entry.project.strip().lower(),
+            entry.description.strip().lower(),
+        )
+
+    old_by_key = defaultdict(list)
+    new_by_key = defaultdict(list)
+    for entry in old_entries:
+        old_by_key[_key(entry)].append(entry)
+    for entry in new_entries:
+        new_by_key[_key(entry)].append(entry)
+
+    added = []
+    removed = []
+    changed = []
+    unchanged = 0
+    for key in sorted(
+        set(old_by_key) | set(new_by_key),
+        key=lambda k: (k[0], k[1].isoformat() if k[1] else "", k[2], k[3]),
+    ):
+        olds = old_by_key.get(key, [])
+        news = new_by_key.get(key, [])
+        common = min(len(olds), len(news))
+        for i in range(common):
+            old_e = olds[i]
+            new_e = news[i]
+            old_secs = (
+                int(round(old_e.seconds))
+                if old_e.seconds is not None else None)
+            new_secs = (
+                int(round(new_e.seconds))
+                if new_e.seconds is not None else None)
+            changes = {}
+            if old_secs != new_secs:
+                changes["duration_seconds"] = {
+                    "old": old_secs, "new": new_secs}
+            if old_e.project != new_e.project:
+                changes["project"] = {
+                    "old": old_e.project, "new": new_e.project}
+            if old_e.billable != new_e.billable:
+                changes["billable"] = {
+                    "old": old_e.billable, "new": new_e.billable}
+            if changes:
+                changed.append({
+                    "old": _entry_snapshot(old_e),
+                    "new": _entry_snapshot(new_e),
+                    "changes": changes,
+                })
+            else:
+                unchanged += 1
+        for entry in olds[common:]:
+            removed.append(_entry_snapshot(entry))
+        for entry in news[common:]:
+            added.append(_entry_snapshot(entry))
+    return {
+        "added": added,
+        "removed": removed,
+        "changed": changed,
+        "unchanged": unchanged,
+    }
+
+
+def render_diff_text(diff, old_path):
+    lines = [
+        "",
+        "Diff vs %s: +%d added, -%d removed, ~%d changed, "
+        "%d unchanged"
+        % (old_path, len(diff["added"]), len(diff["removed"]),
+           len(diff["changed"]), diff["unchanged"]),
+    ]
+    for item in diff["added"]:
+        lines.append(
+            "  + %s | %s | %s | %s"
+            % (item["user"], item["start"] or "-",
+               item["project"], item["description"]))
+    for item in diff["removed"]:
+        lines.append(
+            "  - %s | %s | %s | %s"
+            % (item["user"], item["start"] or "-",
+               item["project"], item["description"]))
+    for item in diff["changed"]:
+        parts = []
+        for field_name, delta in item["changes"].items():
+            parts.append("%s: %s -> %s"
+                         % (field_name, delta["old"], delta["new"]))
+        lines.append(
+            "  ~ %s | %s | %s (%s)"
+            % (item["new"]["user"], item["new"]["start"] or "-",
+               item["new"]["project"], ", ".join(parts)))
+    return "\n".join(lines) + "\n"
+
+
+def render_json(summary, findings, as_of, diff=None):
     payload = {
         "tool": "toggl-timesheet-doctor",
         "version": VERSION,
@@ -1415,6 +1527,8 @@ def render_json(summary, findings, as_of):
             "message": f.message,
         } for f in findings],
     }
+    if diff is not None:
+        payload["diff"] = diff
     return json.dumps(payload, indent=2) + "\n"
 
 
@@ -1484,6 +1598,9 @@ def build_parser():
     parser.add_argument(
         "--allow-weekends", action="store_true",
         help="do not warn about Saturday and Sunday work")
+    parser.add_argument(
+        "--diff", dest="diff_file", default=None,
+        help="older Toggl CSV export to compare against")
     parser.add_argument(
         "--daily-capacity", type=float,
         default=DEFAULT_DAILY_CAPACITY,
@@ -1619,15 +1736,27 @@ def main(argv=None):
     except ValueError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
+    diff = None
+    if args.diff_file is not None:
+        try:
+            old_entries, _old_findings, _old_present = (
+                parse_entries(args.diff_file))
+        except ValueError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
+        diff = diff_entries(old_entries, entries)
     findings.extend(audit(entries, as_of, opts))
     summary = summarize(entries, findings)
     report_format = "json" if args.json else args.format
     if report_format == "json":
-        report = render_json(summary, findings, as_of)
+        report = render_json(summary, findings, as_of,
+                             diff=diff)
     elif report_format == "csv":
         report = render_csv(findings)
     else:
         report = render_text(summary, findings, opts, as_of)
+        if diff is not None:
+            report += render_diff_text(diff, args.diff_file)
     if args.out is not None:
         try:
             with open(args.out, "w", encoding="utf-8") as fh:
