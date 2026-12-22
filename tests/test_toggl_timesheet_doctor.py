@@ -1162,5 +1162,52 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("Health score: 44/100", out)
 
 
+class HolidayTests(unittest.TestCase):
+    def _write_temp(self, content):
+        handle = tempfile.NamedTemporaryFile(
+            "w", suffix=".txt", delete=False, encoding="utf-8")
+        handle.write(content)
+        handle.close()
+        self.addCleanup(lambda: os.path.exists(handle.name)
+                        and os.unlink(handle.name))
+        return handle.name
+
+    def test_named_and_unnamed_holidays_warn(self):
+        hol_path = self._write_temp(
+            "# company holidays\n"
+            "2026-12-14, Founders Day\n"
+            "2026-12-15\n"
+        )
+        csv_text = make_csv([
+            {"Start date": "2026-12-14", "End date": "2026-12-14"},
+            {"Start date": "2026-12-15", "End date": "2026-12-15"},
+            {"Start date": "2026-12-16", "End date": "2026-12-16"},
+        ])
+        code, out, err = run_cli(
+            csv_text, "--holidays", hol_path, "--as-of", "2026-12-21",
+            "--format", "json")
+        self.assertEqual(code, 0, err)
+        data = json.loads(out)
+        hol_findings = [
+            f for f in data["findings"] if f["code"] == "holiday-work"
+        ]
+        self.assertEqual(len(hol_findings), 2)
+        self.assertEqual(hol_findings[0]["severity"], "warning")
+        self.assertIn("Founders Day", hol_findings[0]["message"])
+        self.assertIn("2026-12-15", hol_findings[1]["message"])
+
+    def test_missing_or_bad_holiday_file_exits_2(self):
+        csv_text = make_csv([{}])
+        code, _out, err = run_cli(
+            csv_text, "--holidays", "/no/such/holidays-xyz.txt")
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read holidays file", err)
+
+        bad_path = self._write_temp("2026-12-14, Good\nnot-a-date, Bad\n")
+        code, _out, err = run_cli(csv_text, "--holidays", bad_path)
+        self.assertEqual(code, 2)
+        self.assertIn("line 2", err)
+
+
 if __name__ == "__main__":
     unittest.main()
