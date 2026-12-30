@@ -1162,5 +1162,64 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("Health score: 44/100", out)
 
 
+class DiffTests(unittest.TestCase):
+    def _write_csv(self, text):
+        handle = tempfile.NamedTemporaryFile(
+            "w", suffix=".csv", delete=False, encoding="utf-8")
+        handle.write(text)
+        handle.close()
+        self.addCleanup(lambda: os.path.exists(handle.name)
+                        and os.unlink(handle.name))
+        return handle.name
+
+    def test_added_removed_changed_and_unchanged(self):
+        old_csv = make_csv([
+            {"Description": "Unchanged", "Start time": "09:00:00",
+             "End time": "10:00:00", "Duration": "01:00:00",
+             "Amount (USD)": "100.00"},
+            {"Description": "Duration moved", "Start time": "11:00:00",
+             "End time": "12:00:00", "Duration": "01:00:00",
+             "Amount (USD)": "100.00"},
+            {"Description": "Removed entry", "Start time": "13:00:00",
+             "End time": "14:00:00", "Duration": "01:00:00",
+             "Amount (USD)": "100.00"},
+        ])
+        new_csv = make_csv([
+            {"Description": "Unchanged", "Start time": "09:00:00",
+             "End time": "10:00:00", "Duration": "01:00:00",
+             "Amount (USD)": "100.00"},
+            {"Description": "Duration moved", "Start time": "11:00:00",
+             "End time": "12:30:00", "Duration": "01:30:00",
+             "Amount (USD)": "150.00"},
+            {"Description": "Added entry", "Start time": "15:00:00",
+             "End time": "16:00:00", "Duration": "01:00:00",
+             "Amount (USD)": "100.00"},
+        ])
+        old_path = self._write_csv(old_csv)
+        code, out, err = run_cli(
+            new_csv, "--diff", old_path, "--as-of", "2026-12-21",
+            "--format", "json")
+        self.assertEqual(code, 0, err)
+        data = json.loads(out)
+        diff = data["diff"]
+        self.assertEqual(diff["unchanged"], 1)
+        self.assertEqual(
+            [e["description"] for e in diff["added"]], ["Added entry"])
+        self.assertEqual(
+            [e["description"] for e in diff["removed"]], ["Removed entry"])
+        self.assertEqual(len(diff["changed"]), 1)
+        self.assertEqual(
+            diff["changed"][0]["changes"]["duration_seconds"],
+            {"old": 3600, "new": 5400})
+
+        _c, text_out, _ = run_cli(
+            new_csv, "--diff", old_path, "--as-of", "2026-12-21")
+        self.assertIn("+1 added, -1 removed, ~1 changed, 1 unchanged", text_out)
+
+        _c0, out_no_diff, _ = run_cli(
+            new_csv, "--as-of", "2026-12-21", "--format", "json")
+        self.assertNotIn("diff", json.loads(out_no_diff))
+
+
 if __name__ == "__main__":
     unittest.main()
